@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Intern Work Logs{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Intern Work Logs</h1>
+        <p class="text-muted small mb-0">
+            Click an intern's name or entry title to inspect complete work notes, blockers, and daily to-dos.
+        </p>
+    </div>
+    <a href="{% url 'employee_intern_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-people me-1"></i>Manage Interns
+    </a>
+</div>
+
+<ul class="nav nav-pills mb-3 gap-1">
+    <li class="nav-item">
+        <a class="nav-link {% if scope == 'mine' %}active{% endif %}" href="{% url 'employee_intern_logs' %}?scope=mine">
+            My Assigned Interns
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if scope == 'all' %}active{% endif %}" href="{% url 'employee_intern_logs' %}?scope=all">
+            All Interns
+        </a>
+    </li>
+</ul>
+
+<div class="wl-card p-3 mb-4">
+    <form method="get" class="row g-2 align-items-end">
+        <input type="hidden" name="scope" value="{{ scope }}">
+        <div class="col-md-3">
+            <label for="intern" class="form-label small text-muted mb-1">Intern</label>
+            <select id="intern" name="intern" class="form-select form-select-sm">
+                <option value="">All shown interns</option>
+                {% for person in interns %}
+                    <option value="{{ person.pk }}" {% if intern_filter == person.pk|stringformat:"s" %}selected{% endif %}>
+                        {{ person }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label for="status" class="form-label small text-muted mb-1">Status</label>
+            <select id="status" name="status" class="form-select form-select-sm">
+                <option value="">All statuses</option>
+                {% for val, label in status_choices %}
+                    <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label for="date_from" class="form-label small text-muted mb-1">From</label>
+            <input type="date" id="date_from" name="date_from" value="{{ date_from }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-2">
+            <label for="date_to" class="form-label small text-muted mb-1">To</label>
+            <input type="date" id="date_to" name="date_to" value="{{ date_to }}" class="form-control form-control-sm">
+        </div>
+        <div class="col-md-3">
+            <label for="q" class="form-label small text-muted mb-1">Search</label>
+            <div class="input-group input-group-sm">
+                <input type="text" id="q" name="q" value="{{ search_query }}" class="form-control" placeholder="Title, notes, blocker...">
+                <button type="submit" class="btn btn-primary">Filter</button>
+                <a href="{% url 'employee_intern_logs' %}?scope={{ scope }}" class="btn btn-outline-secondary">Reset</a>
+            </div>
+        </div>
+    </form>
+</div>
+
+<div class="wl-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Date</th>
+                    <th>Intern</th>
+                    <th>Title &amp; Details</th>
+                    <th>Hours</th>
+                    <th>Status</th>
+                    <th class="text-end">Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in page_obj %}
+                    <tr>
+                        <td class="text-nowrap fw-semibold">{{ entry.work_date|date:"M d, Y" }}</td>
+                        <td class="small">
+                            <a
+                                href="#"
+                                class="fw-semibold text-decoration-none js-log-detail-trigger"
+                                data-log-detail="{{ entry.detail_json }}"
+                            >
+                                {{ entry.employee }}
+                            </a>
+                            <div class="text-muted">{{ entry.employee.email }}</div>
+                        </td>
+                        <td>
+                            <a
+                                href="#"
+                                class="fw-semibold text-dark text-decoration-none js-log-detail-trigger"
+                                data-log-detail="{{ entry.detail_json }}"
+                            >
+                                {{ entry.title }}
+                            </a>
+                            {% if entry.blocker %}
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">
+                                    <i class="bi bi-exclamation-triangle me-1"></i>Blocker
+                                </span>
+                            {% endif %}
+                            {% if entry.todo_total_count %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">
+                                    <i class="bi bi-check2-square me-1"></i>{{ entry.todo_completed_count }}/{{ entry.todo_total_count }}
+                                </span>
+                            {% endif %}
+                            <div class="text-muted small">{{ entry.description|truncatechars:120 }}</div>
+                        </td>
+                        <td class="text-nowrap">{{ entry.hours_spent }} h</td>
+                        <td>
+                            {% if entry.status == "APPROVED" %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">Approved</span>
+                            {% elif entry.status == "SUBMITTED" %}
+                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Submitted</span>
+                            {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Draft</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary js-log-detail-trigger"
+                                data-log-detail="{{ entry.detail_json }}"
+                            >
+                                View
+                            </button>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-5">
+                            No intern work logs match the current filters.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% include "partials/log_detail_modal.html" %}
+{% endblock %}

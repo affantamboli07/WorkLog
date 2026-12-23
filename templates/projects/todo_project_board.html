@@ -1,0 +1,523 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ project.name }} — Project To-Do{% endblock %}
+
+{% block content %}
+<!-- Top Breadcrumb & Actions -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <a href="{% url 'my_todos' %}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Back to To-Do List
+    </a>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'project_detail' project.pk %}" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-kanban me-1"></i>Project Details
+        </a>
+        {% if can_manage %}
+            <a href="{% url 'project_edit' project.pk %}" class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-pencil me-1"></i>Edit Project
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 1. Project Name & Summary Header -->
+<div class="wl-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge bg-light text-dark border small fw-medium">
+                    {{ project.get_category_display }}
+                </span>
+                {% if project.status == "ACTIVE" %}
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle small">Active</span>
+                {% elif project.status == "COMPLETED" %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle small">Completed</span>
+                {% elif project.status == "ON_HOLD" %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle small">On Hold</span>
+                {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle small">Planning</span>
+                {% endif %}
+                {% if not can_manage %}
+                    <span class="badge bg-light text-muted border small">
+                        <i class="bi bi-lock me-1"></i>Read-only
+                    </span>
+                {% endif %}
+            </div>
+            <h1 class="h3 fw-bold mb-1">{{ project.name }}</h1>
+            {% if project.description %}
+                <p class="text-muted small mb-0">{{ project.description }}</p>
+            {% endif %}
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                <i class="bi bi-check-circle me-1"></i>{{ phase_completed }} Completed
+            </span>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+                <i class="bi bi-arrow-repeat me-1"></i>{{ phase_in_progress }} In Progress
+            </span>
+            <span class="badge bg-light text-secondary border px-3 py-2">
+                {{ phase_not_started }} Not Started
+            </span>
+        </div>
+    </div>
+
+    <div class="row g-3 pt-2 border-top">
+        <div class="col-md-6">
+            <div class="d-flex justify-content-between small mb-1">
+                <span class="text-muted">Phases Completed</span>
+                <span class="fw-semibold">{{ phase_completed }} / {{ phase_total }} ({{ phase_progress_pct }}%)</span>
+            </div>
+            <div class="progress" style="height: 7px;">
+                <div
+                    class="progress-bar {% if phase_progress_pct == 100 %}bg-success{% else %}bg-primary{% endif %}"
+                    role="progressbar"
+                    style="width: {{ phase_progress_pct }}%;"
+                ></div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="d-flex justify-content-between small mb-1">
+                <span class="text-muted">Tasks Completed</span>
+                <span class="fw-semibold text-success">{{ completed_tasks }} / {{ total_tasks }} ({{ task_progress_pct }}%)</span>
+            </div>
+            <div class="progress" style="height: 7px;">
+                <div
+                    class="progress-bar bg-success"
+                    role="progressbar"
+                    style="width: {{ task_progress_pct }}%;"
+                ></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Phases (Phase-by-Phase) -> 3. Tasks -> 4. Optional Subtasks -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h6 text-uppercase text-muted fw-bold mb-0">
+        <i class="bi bi-layers me-1 text-primary"></i>Phases &amp; Tasks
+    </h2>
+    {% if can_manage %}
+        <button
+            class="btn btn-sm btn-outline-primary"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#addPhaseCollapse"
+            aria-expanded="false"
+        >
+            <i class="bi bi-plus-lg me-1"></i>Add Phase
+        </button>
+    {% endif %}
+</div>
+
+{% if can_manage %}
+    <div class="collapse mb-4" id="addPhaseCollapse">
+        <div class="wl-card p-3">
+            <form method="post" action="{% url 'phase_create' project.pk %}" class="row g-2 align-items-end">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold mb-1">Phase Name</label>
+                    <input
+                        type="text"
+                        name="name"
+                        class="form-control form-control-sm"
+                        placeholder="e.g. Phase 1: Discovery & Setup"
+                        required
+                    >
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Status</label>
+                    <select name="status" class="form-select form-select-sm">
+                        {% for val, label in phase_statuses %}
+                            <option value="{{ val }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold mb-1">Due Date</label>
+                    <input type="date" name="due_date" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-sm btn-primary w-100">
+                        <i class="bi bi-plus-lg me-1"></i>Save Phase
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+{% endif %}
+
+{% if phases %}
+    <div class="d-flex flex-column gap-4">
+        {% for phase in phases %}
+            <div class="wl-card overflow-hidden">
+                <!-- Phase Header -->
+                <div class="p-3 p-md-4 border-bottom bg-light-subtle d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <span
+                            class="wl-phase-num {% if phase.status == 'COMPLETED' %}bg-success-subtle text-success{% elif phase.status == 'IN_PROGRESS' %}bg-primary-subtle text-primary{% else %}bg-secondary-subtle text-secondary{% endif %}"
+                        >
+                            {% if phase.status == "COMPLETED" %}
+                                <i class="bi bi-check-lg"></i>
+                            {% else %}
+                                {{ forloop.counter }}
+                            {% endif %}
+                        </span>
+                        <div>
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                {% if can_manage %}
+                                    <h3
+                                        class="h5 fw-bold mb-0 wl-renameable px-1"
+                                        data-rename-target="rename-phase-{{ phase.pk }}"
+                                        title="Double-click to rename phase"
+                                    >{{ phase.name }}</h3>
+                                    <form
+                                        id="rename-phase-{{ phase.pk }}"
+                                        method="post"
+                                        action="{% url 'phase_rename' project.pk phase.pk %}"
+                                        class="d-none"
+                                    >
+                                        {% csrf_token %}
+                                        <input
+                                            type="text"
+                                            name="title"
+                                            value="{{ phase.name }}"
+                                            class="form-control form-control-sm fw-bold"
+                                            style="min-width: 220px;"
+                                        >
+                                    </form>
+                                {% else %}
+                                    <h3 class="h5 fw-bold mb-0">{{ phase.name }}</h3>
+                                {% endif %}
+                                {% if phase.status == "COMPLETED" %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">Completed</span>
+                                {% elif phase.status == "IN_PROGRESS" %}
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">In Progress</span>
+                                {% else %}
+                                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Not Started</span>
+                                {% endif %}
+                            </div>
+                            <div class="small text-muted mt-1">
+                                {{ phase.task_completed }} / {{ phase.task_total }} task{{ phase.task_total|pluralize }} completed
+                                {% if phase.start_date or phase.due_date %}
+                                    ·
+                                    {% if phase.start_date %}{{ phase.start_date|date:"M d, Y" }}{% endif %}
+                                    {% if phase.start_date and phase.due_date %} → {% endif %}
+                                    {% if phase.due_date %}Due {{ phase.due_date|date:"M d, Y" }}{% endif %}
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if can_manage %}
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <form method="post" action="{% url 'phase_status' project.pk phase.pk %}" class="d-flex align-items-center gap-1 mb-0">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{{ request.path }}">
+                                <select
+                                    name="status"
+                                    class="form-select form-select-sm"
+                                    aria-label="Phase status"
+                                    onchange="this.form.submit()"
+                                >
+                                    {% for val, label in phase_statuses %}
+                                        <option value="{{ val }}" {% if phase.status == val %}selected{% endif %}>
+                                            {{ label }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </form>
+
+                            {% if phase.task_total > 1 %}
+                                <form method="post" action="{% url 'phase_task_shuffle' project.pk phase.pk %}" class="mb-0">
+                                    {% csrf_token %}
+                                    <button
+                                        type="submit"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        title="Shuffle tasks in this phase"
+                                    >
+                                        <i class="bi bi-shuffle me-1"></i>Shuffle Tasks
+                                    </button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <!-- Tasks List -->
+                <div class="p-3 p-md-4">
+                    {% if phase.task_list %}
+                        <div class="d-flex flex-column gap-3 mb-3">
+                            {% for task in phase.task_list %}
+                                <div class="wl-task-row border rounded-3 p-3 bg-white">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                        <div class="d-flex align-items-center gap-2 flex-grow-1">
+                                            {% if can_manage %}
+                                                <form method="post" action="{% url 'phase_task_toggle' project.pk task.pk %}" class="mb-0">
+                                                    {% csrf_token %}
+                                                    <button
+                                                        type="submit"
+                                                        class="btn btn-link p-0 text-decoration-none fs-5 lh-1"
+                                                        title="{% if task.is_completed %}Mark task incomplete{% else %}Mark task complete{% endif %}"
+                                                    >
+                                                        {% if task.is_completed %}
+                                                            <i class="bi bi-check-circle-fill text-success"></i>
+                                                        {% else %}
+                                                            <i class="bi bi-circle text-secondary"></i>
+                                                        {% endif %}
+                                                    </button>
+                                                </form>
+                                            {% else %}
+                                                <span class="fs-5 lh-1">
+                                                    {% if task.is_completed %}
+                                                        <i class="bi bi-check-circle-fill text-success"></i>
+                                                    {% else %}
+                                                        <i class="bi bi-circle text-secondary"></i>
+                                                    {% endif %}
+                                                </span>
+                                            {% endif %}
+
+                                            {% if can_manage %}
+                                                <span
+                                                    class="wl-renameable px-1 {% if task.is_completed %}text-decoration-line-through text-muted{% else %}fw-semibold text-dark{% endif %}"
+                                                    data-rename-target="rename-task-{{ task.pk }}"
+                                                    title="Double-click to rename task"
+                                                >{{ task.title }}</span>
+                                                <form
+                                                    id="rename-task-{{ task.pk }}"
+                                                    method="post"
+                                                    action="{% url 'phase_task_rename' project.pk task.pk %}"
+                                                    class="d-none flex-grow-1"
+                                                >
+                                                    {% csrf_token %}
+                                                    <input
+                                                        type="text"
+                                                        name="title"
+                                                        value="{{ task.title }}"
+                                                        class="form-control form-control-sm"
+                                                    >
+                                                </form>
+                                            {% else %}
+                                                <span class="{% if task.is_completed %}text-decoration-line-through text-muted{% else %}fw-semibold text-dark{% endif %}">
+                                                    {{ task.title }}
+                                                </span>
+                                            {% endif %}
+
+                                            {% if task.subtask_total %}
+                                                <span class="badge bg-light text-muted border small">
+                                                    {{ task.subtask_completed }}/{{ task.subtask_total }} subtasks
+                                                </span>
+                                            {% endif %}
+                                        </div>
+
+                                        {% if can_manage %}
+                                            <div class="d-flex flex-wrap align-items-center gap-1">
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-sm btn-outline-primary"
+                                                    data-bs-toggle="collapse"
+                                                    data-bs-target="#addSubtask-{{ task.pk }}"
+                                                    aria-expanded="false"
+                                                    title="Add optional subtask"
+                                                >
+                                                    <i class="bi bi-plus-lg"></i> Subtask
+                                                </button>
+
+                                                {% if task.subtask_total > 1 %}
+                                                    <form method="post" action="{% url 'phase_subtask_shuffle' project.pk task.pk %}" class="mb-0">
+                                                        {% csrf_token %}
+                                                        <button
+                                                            type="submit"
+                                                            class="btn btn-sm btn-outline-secondary"
+                                                            title="Shuffle subtasks"
+                                                        >
+                                                            <i class="bi bi-shuffle"></i>
+                                                        </button>
+                                                    </form>
+                                                {% endif %}
+
+                                                {% if not forloop.first %}
+                                                    <form method="post" action="{% url 'phase_task_move' project.pk task.pk %}" class="mb-0">
+                                                        {% csrf_token %}
+                                                        <input type="hidden" name="direction" value="up">
+                                                        <button type="submit" class="btn btn-sm btn-outline-secondary" title="Move task up">
+                                                            <i class="bi bi-arrow-up"></i>
+                                                        </button>
+                                                    </form>
+                                                {% endif %}
+                                                {% if not forloop.last %}
+                                                    <form method="post" action="{% url 'phase_task_move' project.pk task.pk %}" class="mb-0">
+                                                        {% csrf_token %}
+                                                        <input type="hidden" name="direction" value="down">
+                                                        <button type="submit" class="btn btn-sm btn-outline-secondary" title="Move task down">
+                                                            <i class="bi bi-arrow-down"></i>
+                                                        </button>
+                                                    </form>
+                                                {% endif %}
+
+                                                <form method="post" action="{% url 'phase_task_delete' project.pk task.pk %}" class="mb-0">
+                                                    {% csrf_token %}
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove task">
+                                                        <i class="bi bi-trash"></i>
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        {% endif %}
+                                    </div>
+
+                                    <!-- Optional Subtasks Nested Under Task -->
+                                    {% if task.subtask_list %}
+                                        <div class="wl-subtask-list mt-3 ps-3 ms-2 border-start">
+                                            {% for sub in task.subtask_list %}
+                                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 py-1">
+                                                    <div class="d-flex align-items-center gap-2 flex-grow-1">
+                                                        {% if can_manage %}
+                                                            <form method="post" action="{% url 'phase_subtask_toggle' project.pk sub.pk %}" class="mb-0">
+                                                                {% csrf_token %}
+                                                                <button
+                                                                    type="submit"
+                                                                    class="btn btn-link p-0 text-decoration-none lh-1"
+                                                                    title="{% if sub.is_completed %}Mark subtask incomplete{% else %}Mark subtask complete{% endif %}"
+                                                                >
+                                                                    {% if sub.is_completed %}
+                                                                        <i class="bi bi-check-square-fill text-success"></i>
+                                                                    {% else %}
+                                                                        <i class="bi bi-square text-secondary"></i>
+                                                                    {% endif %}
+                                                                </button>
+                                                            </form>
+                                                        {% else %}
+                                                            <span class="lh-1">
+                                                                {% if sub.is_completed %}
+                                                                    <i class="bi bi-check-square-fill text-success"></i>
+                                                                {% else %}
+                                                                    <i class="bi bi-square text-secondary"></i>
+                                                                {% endif %}
+                                                            </span>
+                                                        {% endif %}
+                                                        {% if can_manage %}
+                                                            <span
+                                                                class="small wl-renameable px-1 {% if sub.is_completed %}text-decoration-line-through text-muted{% else %}text-dark{% endif %}"
+                                                                data-rename-target="rename-subtask-{{ sub.pk }}"
+                                                                title="Double-click to rename subtask"
+                                                            >{{ sub.title }}</span>
+                                                            <form
+                                                                id="rename-subtask-{{ sub.pk }}"
+                                                                method="post"
+                                                                action="{% url 'phase_subtask_rename' project.pk sub.pk %}"
+                                                                class="d-none flex-grow-1"
+                                                            >
+                                                                {% csrf_token %}
+                                                                <input
+                                                                    type="text"
+                                                                    name="title"
+                                                                    value="{{ sub.title }}"
+                                                                    class="form-control form-control-sm"
+                                                                >
+                                                            </form>
+                                                        {% else %}
+                                                            <span class="small {% if sub.is_completed %}text-decoration-line-through text-muted{% else %}text-dark{% endif %}">
+                                                                {{ sub.title }}
+                                                            </span>
+                                                        {% endif %}
+                                                    </div>
+
+                                                    {% if can_manage %}
+                                                        <div class="d-flex align-items-center gap-1">
+                                                            {% if not forloop.first %}
+                                                                <form method="post" action="{% url 'phase_subtask_move' project.pk sub.pk %}" class="mb-0">
+                                                                    {% csrf_token %}
+                                                                    <input type="hidden" name="direction" value="up">
+                                                                    <button type="submit" class="btn btn-sm btn-light border py-0 px-1" title="Move subtask up">
+                                                                        <i class="bi bi-arrow-up small"></i>
+                                                                    </button>
+                                                                </form>
+                                                            {% endif %}
+                                                            {% if not forloop.last %}
+                                                                <form method="post" action="{% url 'phase_subtask_move' project.pk sub.pk %}" class="mb-0">
+                                                                    {% csrf_token %}
+                                                                    <input type="hidden" name="direction" value="down">
+                                                                    <button type="submit" class="btn btn-sm btn-light border py-0 px-1" title="Move subtask down">
+                                                                        <i class="bi bi-arrow-down small"></i>
+                                                                    </button>
+                                                                </form>
+                                                            {% endif %}
+                                                            <form method="post" action="{% url 'phase_subtask_delete' project.pk sub.pk %}" class="mb-0">
+                                                                {% csrf_token %}
+                                                                <button type="submit" class="btn btn-sm btn-light border text-danger py-0 px-1" title="Remove subtask">
+                                                                    <i class="bi bi-x-lg small"></i>
+                                                                </button>
+                                                            </form>
+                                                        </div>
+                                                    {% endif %}
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                    {% endif %}
+
+                                    <!-- Collapsible Add Subtask Form -->
+                                    {% if can_manage %}
+                                        <div class="collapse mt-2 ps-3 ms-2 border-start" id="addSubtask-{{ task.pk }}">
+                                            <form method="post" action="{% url 'phase_subtask_add' project.pk task.pk %}" class="d-flex gap-2 pt-1">
+                                                {% csrf_token %}
+                                                <input
+                                                    type="text"
+                                                    name="title"
+                                                    class="form-control form-control-sm"
+                                                    placeholder="Add optional subtask..."
+                                                    required
+                                                >
+                                                <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">
+                                                    <i class="bi bi-plus-lg me-1"></i>Add
+                                                </button>
+                                            </form>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted small fst-italic mb-3">
+                            No tasks added to this phase yet.
+                        </p>
+                    {% endif %}
+
+                    <!-- Inline Add Task Form -->
+                    {% if can_manage %}
+                        <form method="post" action="{% url 'phase_task_add' project.pk phase.pk %}" class="d-flex gap-2">
+                            {% csrf_token %}
+                            <input
+                                type="text"
+                                name="title"
+                                class="form-control form-control-sm"
+                                placeholder="Add a task to {{ phase.name }}..."
+                                required
+                            >
+                            <button type="submit" class="btn btn-sm btn-primary text-nowrap">
+                                <i class="bi bi-plus-lg me-1"></i>Add Task
+                            </button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="wl-card p-5 text-center text-muted">
+        <i class="bi bi-layers fs-2 d-block mb-2"></i>
+        <div class="fw-semibold text-dark mb-1">No phases defined yet</div>
+        <p class="small mb-0">
+            {% if can_manage %}
+                Click <strong>Add Phase</strong> above to start organizing tasks for {{ project.name }}.
+            {% else %}
+                No phases have been added to this project yet.
+            {% endif %}
+        </p>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/inline_rename.js' %}"></script>
+{% endblock %}

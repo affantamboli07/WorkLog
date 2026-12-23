@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Dashboard</h1>
+        <p class="text-muted small mb-0">
+            {{ today|date:"l, F j, Y" }} ·
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                {{ assigned_interns_count }} intern{{ assigned_interns_count|pluralize }} assigned to you
+            </span>
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'user_create' %}" class="btn btn-outline-primary btn-sm">
+            <i class="bi bi-person-plus me-1"></i>Add User
+        </a>
+        <a href="{% url 'team_todo_summary' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-people me-1"></i>Team Summary
+        </a>
+        <a href="{% url 'reports' %}" class="btn btn-primary btn-sm">
+            <i class="bi bi-bar-chart-line me-1"></i>View Reports
+        </a>
+    </div>
+</div>
+
+<!-- 4 KPI Cards with Soft Cobalt / Status Icon Tiles -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="wl-card wl-stat-card p-3 p-md-4 h-100">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="wl-stat-label mb-1">Active Users</div>
+                    <div class="wl-stat-value mb-1">{{ active_users_count }}</div>
+                    <a href="{% url 'user_list' %}" class="small text-decoration-none fw-medium">Manage users &rarr;</a>
+                </div>
+                <span class="wl-kpi-icon bg-primary-subtle text-primary">
+                    <i class="bi bi-people"></i>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="wl-card wl-stat-card p-3 p-md-4 h-100">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="wl-stat-label mb-1">Logged Today</div>
+                    <div class="wl-stat-value mb-1">{{ today_logs_count }}</div>
+                    <span class="small text-success fw-medium">{{ month_hours_total }} hrs this month</span>
+                </div>
+                <span class="wl-kpi-icon bg-primary-subtle text-primary">
+                    <i class="bi bi-file-earmark-check"></i>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="wl-card wl-stat-card p-3 p-md-4 h-100">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="wl-stat-label mb-1">Pending Approvals</div>
+                    <div class="wl-stat-value mb-1">{{ pending_count }}</div>
+                    <a href="{% url 'admin_log_list' %}?status=SUBMITTED" class="small text-warning-emphasis text-decoration-none fw-medium">
+                        Review queue &rarr;
+                    </a>
+                </div>
+                <span class="wl-kpi-icon bg-warning-subtle text-warning-emphasis">
+                    <i class="bi bi-exclamation-triangle"></i>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="wl-card wl-stat-card p-3 p-md-4 h-100">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="wl-stat-label mb-1">Not Logged Today</div>
+                    <div class="wl-stat-value mb-1">{{ missing_today|length }}</div>
+                    <span class="small text-muted">active employees &amp; interns</span>
+                </div>
+                <span class="wl-kpi-icon bg-danger-subtle text-danger">
+                    <i class="bi bi-clock-history"></i>
+                </span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="wl-card overflow-hidden mb-4">
+            <div class="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0">Pending Approvals</h2>
+                <a href="{% url 'admin_log_list' %}?status=SUBMITTED" class="small text-decoration-none fw-medium">View All</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Employee</th>
+                            <th>Date</th>
+                            <th>Log Details</th>
+                            <th>Hours</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in pending_logs %}
+                            <tr>
+                                <td class="small fw-semibold">
+                                    <a
+                                        href="#"
+                                        class="text-decoration-none js-log-detail-trigger"
+                                        data-log-detail="{{ entry.detail_json }}"
+                                    >
+                                        {{ entry.employee }}
+                                    </a>
+                                </td>
+                                <td class="text-nowrap small text-muted">{{ entry.work_date|date:"M d" }}</td>
+                                <td class="small">
+                                    <a
+                                        href="#"
+                                        class="text-dark text-decoration-none js-log-detail-trigger"
+                                        data-log-detail="{{ entry.detail_json }}"
+                                    >
+                                        {{ entry.title|truncatechars:45 }}
+                                    </a>
+                                    {% if entry.blocker %}
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle ms-1">Blocker</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-nowrap small">{{ entry.hours_spent }} h</td>
+                                <td class="text-end text-nowrap">
+                                    <form method="post" action="{% url 'admin_log_approve' entry.pk %}" class="d-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="next" value="{% url 'admin_home' %}">
+                                        <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-4 small">
+                                    All caught up — no pending approvals.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="wl-card overflow-hidden">
+            <div class="p-3 p-md-4 border-bottom d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0">Recent Activity</h2>
+                {% if user.is_superuser %}
+                    <a href="/django-admin/logs/auditlog/" class="small text-decoration-none fw-medium">Audit log &rarr;</a>
+                {% endif %}
+            </div>
+            <ul class="list-group list-group-flush small">
+                {% for item in recent_activity %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3 px-md-4">
+                        <div>
+                            <span class="fw-semibold">{{ item.actor|default:"System" }}</span>
+                            <span class="text-muted">performed</span>
+                            <code>{{ item.action }}</code>
+                            <span class="text-muted">on {{ item.entity }} #{{ item.entity_id }}</span>
+                        </div>
+                        <span class="text-muted text-nowrap ms-2">{{ item.timestamp|date:"M d, H:i" }}</span>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item text-center text-muted py-4">
+                        No recent activity recorded yet.
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-lg-4 d-flex flex-column gap-4">
+        <!-- Assigned / Active Projects Progress Card -->
+        <div class="wl-card p-3 p-md-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h6 fw-bold mb-0">Active Projects</h2>
+                <a href="{% url 'project_list' %}" class="small text-decoration-none fw-medium">View All</a>
+            </div>
+            {% if dashboard_projects %}
+                <div class="d-flex flex-column gap-3">
+                    {% for proj in dashboard_projects %}
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center small mb-1">
+                                <a href="{% url 'todo_project_board' proj.pk %}" class="fw-semibold text-dark text-decoration-none text-truncate me-2">
+                                    {{ proj.name }}
+                                </a>
+                                <span class="fw-semibold text-muted">{{ proj.progress_pct }}%</span>
+                            </div>
+                            <div class="progress" style="height: 6px;">
+                                <div
+                                    class="progress-bar {% if proj.progress_pct == 100 %}bg-success{% else %}bg-primary{% endif %}"
+                                    role="progressbar"
+                                    style="width: {{ proj.progress_pct }}%;"
+                                ></div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="small text-muted mb-0">No projects created yet.</p>
+            {% endif %}
+        </div>
+
+        <!-- Haven't Logged Today -->
+        <div class="wl-card overflow-hidden">
+            <div class="p-3 p-md-4 border-bottom">
+                <h2 class="h6 fw-bold mb-0">Haven't Logged Today</h2>
+            </div>
+            <ul class="list-group list-group-flush small">
+                {% for person in missing_today %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-3 px-md-4">
+                        <div>
+                            <div class="fw-semibold">{{ person }}</div>
+                            <div class="text-muted">{{ person.email }}</div>
+                        </div>
+                        <span class="badge bg-light text-dark border">{{ person.get_role_display }}</span>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item text-center text-success py-4">
+                        <i class="bi bi-check-circle me-1"></i>Everyone has logged today!
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+{% include "partials/log_detail_modal.html" %}
+{% endblock %}

@@ -1,0 +1,160 @@
+{% with current_url=request.resolver_match.url_name %}
+<!-- Desktop Cobalt Blue Sidebar -->
+<aside class="wl-sidebar d-none d-lg-flex" aria-label="Primary navigation">
+    <a class="wl-sidebar-brand" href="/">
+        <span class="wl-sidebar-brand-icon">
+            <i class="bi bi-journal-check"></i>
+        </span>
+        <div>
+            <div class="wl-sidebar-brand-title">WorkLog</div>
+            <div class="wl-sidebar-brand-sub">Enterprise EMS</div>
+        </div>
+    </a>
+
+    <nav class="wl-sidebar-nav">
+        {% if user.is_admin_role %}
+            <a class="wl-nav-link {% if current_url == 'admin_home' %}active{% endif %}" href="{% url 'admin_home' %}">
+                <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
+            </a>
+            <a class="wl-nav-link {% if current_url == 'admin_log_list' %}active{% endif %}" href="{% url 'admin_log_list' %}">
+                <i class="bi bi-file-earmark-text"></i><span>All Logs</span>
+            </a>
+            <a class="wl-nav-link {% if current_url == 'user_list' or current_url == 'user_create' or current_url == 'user_edit' %}active{% endif %}" href="{% url 'user_list' %}">
+                <i class="bi bi-people"></i><span>Users</span>
+            </a>
+            <a class="wl-nav-link {% if current_url == 'my_todos' or current_url == 'todo_project_board' %}active{% endif %}" href="{% url 'my_todos' %}">
+                <i class="bi bi-check2-square"></i><span>To-Do List</span>
+            </a>
+            <a class="wl-nav-link {% if current_url == 'team_todo_summary' %}active{% endif %}" href="{% url 'team_todo_summary' %}">
+                <i class="bi bi-person-lines-fill"></i><span>Team Summary</span>
+            </a>
+            <a class="wl-nav-link {% if current_url == 'project_list' or current_url == 'project_detail' or current_url == 'project_create' or current_url == 'project_edit' %}active{% endif %}" href="{% url 'project_list' %}">
+                <i class="bi bi-folder2-open"></i><span>Projects</span>
+            </a>
+            <a class="wl-nav-link {% if current_url == 'reports' %}active{% endif %}" href="{% url 'reports' %}">
+                <i class="bi bi-bar-chart-line"></i><span>Reports</span>
+            </a>
+        {% else %}
+            <a class="wl-nav-link {% if current_url == 'home' %}active{% endif %}" href="{% url 'home' %}">
+                <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
+            </a>
+            <a class="wl-nav-link {% if current_url == 'my_logs' or current_url == 'log_edit' %}active{% endif %}" href="{% url 'my_logs' %}">
+                <i class="bi bi-journal-text"></i><span>My Logs</span>
+            </a>
+            <a class="wl-nav-link {% if current_url == 'my_todos' or current_url == 'todo_project_board' %}active{% endif %}" href="{% url 'my_todos' %}">
+                <i class="bi bi-check2-square"></i><span>To-Do List</span>
+            </a>
+            {% if user.is_regular_employee %}
+                <a class="wl-nav-link {% if current_url == 'team_todo_summary' %}active{% endif %}" href="{% url 'team_todo_summary' %}">
+                    <i class="bi bi-person-lines-fill"></i><span>Team Summary</span>
+                </a>
+            {% endif %}
+            <a class="wl-nav-link {% if current_url == 'project_list' or current_url == 'project_detail' or current_url == 'project_create' or current_url == 'project_edit' %}active{% endif %}" href="{% url 'project_list' %}">
+                <i class="bi bi-folder2-open"></i><span>Projects</span>
+            </a>
+            <a class="wl-nav-link {% if current_url == 'log_create' %}active{% endif %}" href="{% url 'log_create' %}">
+                <i class="bi bi-plus-circle"></i><span>New Entry</span>
+            </a>
+            {% if user.is_regular_employee %}
+                <div class="wl-sidebar-section">Mentorship</div>
+                <a class="wl-nav-link {% if current_url == 'employee_intern_list' or current_url == 'employee_intern_add' %}active{% endif %}" href="{% url 'employee_intern_list' %}">
+                    <i class="bi bi-people"></i><span>Interns</span>
+                </a>
+                {% comment %}
+                <a class="wl-nav-link {% if current_url == 'employee_intern_logs' %}active{% endif %}" href="{% url 'employee_intern_logs' %}">
+                    <i class="bi bi-clipboard-check"></i><span>Intern Logs</span>
+                </a>
+                {% endcomment %}
+            {% endif %}
+        {% endif %}
+    </nav>
+
+    <div class="wl-sidebar-footer">
+        <a class="wl-nav-link {% if current_url == 'profile' %}active{% endif %}" href="{% url 'profile' %}">
+            <i class="bi bi-person"></i><span>Profile</span>
+        </a>
+        <a class="wl-nav-link {% if current_url == 'password_change' %}active{% endif %}" href="{% url 'password_change' %}">
+            <i class="bi bi-key"></i><span>Change Password</span>
+        </a>
+        {% if user.is_superuser %}
+            <a class="wl-nav-link" href="/django-admin/">
+                <i class="bi bi-shield-lock"></i><span>Django Admin</span>
+            </a>
+        {% endif %}
+    </div>
+</aside>
+
+<!-- Mobile Offcanvas Cobalt Blue Sidebar -->
+<div class="offcanvas offcanvas-start wl-offcanvas-sidebar d-lg-none" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
+    <div class="offcanvas-header pb-2">
+        <a class="d-flex align-items-center gap-2 text-white text-decoration-none" href="/" id="mobileSidebarLabel">
+            <span class="wl-sidebar-brand-icon">
+                <i class="bi bi-journal-check"></i>
+            </span>
+            <div>
+                <div class="wl-sidebar-brand-title">WorkLog</div>
+                <div class="wl-sidebar-brand-sub">Enterprise EMS</div>
+            </div>
+        </a>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column px-2 pt-2">
+        <nav class="wl-sidebar-nav px-1">
+            {% if user.is_admin_role %}
+                <a class="wl-nav-link {% if current_url == 'admin_home' %}active{% endif %}" href="{% url 'admin_home' %}">
+                    <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
+                </a>
+                <a class="wl-nav-link {% if current_url == 'admin_log_list' %}active{% endif %}" href="{% url 'admin_log_list' %}">
+                    <i class="bi bi-file-earmark-text"></i><span>All Logs</span>
+                </a>
+                <a class="wl-nav-link {% if current_url == 'user_list' or current_url == 'user_create' or current_url == 'user_edit' %}active{% endif %}" href="{% url 'user_list' %}">
+                    <i class="bi bi-people"></i><span>Users</span>
+                </a>
+                <a class="wl-nav-link {% if current_url == 'my_todos' or current_url == 'todo_project_board' %}active{% endif %}" href="{% url 'my_todos' %}">
+                    <i class="bi bi-check2-square"></i><span>To-Do List</span>
+                </a>
+                <a class="wl-nav-link {% if current_url == 'team_todo_summary' %}active{% endif %}" href="{% url 'team_todo_summary' %}">
+                    <i class="bi bi-person-lines-fill"></i><span>Team Summary</span>
+                </a>
+                <a class="wl-nav-link {% if current_url == 'project_list' or current_url == 'project_detail' or current_url == 'project_create' or current_url == 'project_edit' %}active{% endif %}" href="{% url 'project_list' %}">
+                    <i class="bi bi-folder2-open"></i><span>Projects</span>
+                </a>
+                <a class="wl-nav-link {% if current_url == 'reports' %}active{% endif %}" href="{% url 'reports' %}">
+                    <i class="bi bi-bar-chart-line"></i><span>Reports</span>
+                </a>
+            {% else %}
+                <a class="wl-nav-link {% if current_url == 'home' %}active{% endif %}" href="{% url 'home' %}">
+                    <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
+                </a>
+                <a class="wl-nav-link {% if current_url == 'my_logs' or current_url == 'log_edit' %}active{% endif %}" href="{% url 'my_logs' %}">
+                    <i class="bi bi-journal-text"></i><span>My Logs</span>
+                </a>
+                <a class="wl-nav-link {% if current_url == 'my_todos' or current_url == 'todo_project_board' %}active{% endif %}" href="{% url 'my_todos' %}">
+                    <i class="bi bi-check2-square"></i><span>To-Do List</span>
+                </a>
+                {% if user.is_regular_employee %}
+                    <a class="wl-nav-link {% if current_url == 'team_todo_summary' %}active{% endif %}" href="{% url 'team_todo_summary' %}">
+                        <i class="bi bi-person-lines-fill"></i><span>Team Summary</span>
+                    </a>
+                {% endif %}
+                <a class="wl-nav-link {% if current_url == 'project_list' or current_url == 'project_detail' or current_url == 'project_create' or current_url == 'project_edit' %}active{% endif %}" href="{% url 'project_list' %}">
+                    <i class="bi bi-folder2-open"></i><span>Projects</span>
+                </a>
+                <a class="wl-nav-link {% if current_url == 'log_create' %}active{% endif %}" href="{% url 'log_create' %}">
+                    <i class="bi bi-plus-circle"></i><span>New Entry</span>
+                </a>
+                {% if user.is_regular_employee %}
+                    <a class="wl-nav-link {% if current_url == 'employee_intern_list' or current_url == 'employee_intern_add' %}active{% endif %}" href="{% url 'employee_intern_list' %}">
+                        <i class="bi bi-people"></i><span>Interns</span>
+                    </a>
+                    {% comment %}
+                    <a class="wl-nav-link {% if current_url == 'employee_intern_logs' %}active{% endif %}" href="{% url 'employee_intern_logs' %}">
+                        <i class="bi bi-clipboard-check"></i><span>Intern Logs</span>
+                    </a>
+                    {% endcomment %}
+                {% endif %}
+            {% endif %}
+        </nav>
+    </div>
+</div>
+{% endwith %}

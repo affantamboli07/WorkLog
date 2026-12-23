@@ -1,0 +1,30 @@
+databases:
+  - name: worklog-db
+    plan: free
+    databaseName: worklog
+    user: worklog
+
+services:
+  - type: web
+    name: worklog
+    runtime: python
+    plan: free
+    buildCommand: |
+      pip install "django==5.2.*" "django-environ==0.14.*" "gunicorn==23.*" "psycopg[binary]==3.3.*" "whitenoise==6.9.*"
+      DJANGO_SETTINGS_MODULE=config.settings.base python manage.py collectstatic --noinput
+    startCommand: |
+      python manage.py migrate --noinput
+      gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --access-logfile - --error-logfile -
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: worklog-db
+          property: connectionString
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: TIME_ZONE
+        value: UTC

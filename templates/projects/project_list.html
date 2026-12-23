@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+{% block title %}Projects{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Projects</h1>
+        <p class="text-muted small mb-0">
+            Track initiatives, delivery phases, timelines, and assigned teams
+        </p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <div class="btn-group btn-group-sm" role="group" aria-label="View mode">
+            <a
+                href="?view=grid{% if category_filter %}&category={{ category_filter }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}"
+                class="btn {% if view_mode == 'grid' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+            >
+                <i class="bi bi-grid-3x3-gap me-1"></i>Grid
+            </a>
+            <a
+                href="?view=list{% if category_filter %}&category={{ category_filter }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}"
+                class="btn {% if view_mode == 'list' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+            >
+                <i class="bi bi-list-ul me-1"></i>List
+            </a>
+        </div>
+        <a href="{% url 'project_create' %}" class="btn btn-primary btn-sm px-3">
+            <i class="bi bi-plus-lg me-1"></i>New Project
+        </a>
+    </div>
+</div>
+
+<!-- KPI Summary Strip -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3">
+        <div class="wl-card wl-stat-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <div class="wl-stat-label">Total Projects</div>
+                <div class="wl-stat-value">{{ kpi.total }}</div>
+            </div>
+            <span class="wl-kpi-icon bg-primary-subtle text-primary">
+                <i class="bi bi-kanban"></i>
+            </span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="wl-card wl-stat-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <div class="wl-stat-label">Active</div>
+                <div class="wl-stat-value text-primary">{{ kpi.active }}</div>
+            </div>
+            <span class="wl-kpi-icon bg-info-subtle text-info-emphasis">
+                <i class="bi bi-lightning-charge"></i>
+            </span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="wl-card wl-stat-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <div class="wl-stat-label">Completed</div>
+                <div class="wl-stat-value text-success">{{ kpi.completed }}</div>
+            </div>
+            <span class="wl-kpi-icon bg-success-subtle text-success">
+                <i class="bi bi-check2-circle"></i>
+            </span>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+        <div class="wl-card wl-stat-card p-3 d-flex align-items-center justify-content-between">
+            <div>
+                <div class="wl-stat-label">Overdue</div>
+                <div class="wl-stat-value {% if kpi.overdue %}text-danger{% else %}text-muted{% endif %}">{{ kpi.overdue }}</div>
+            </div>
+            <span class="wl-kpi-icon bg-danger-subtle text-danger">
+                <i class="bi bi-calendar-x"></i>
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- Filter & Category Toolbar -->
+<div class="wl-card p-3 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <ul class="nav nav-pills nav-sm gap-1">
+            <li class="nav-item">
+                <a
+                    class="nav-link py-1 px-3 small {% if not category_filter %}active{% endif %}"
+                    href="?view={{ view_mode }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}"
+                >
+                    All
+                </a>
+            </li>
+            {% for val, label in category_choices %}
+                <li class="nav-item">
+                    <a
+                        class="nav-link py-1 px-3 small {% if category_filter == val %}active{% endif %}"
+                        href="?view={{ view_mode }}&category={{ val }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}"
+                    >
+                        {{ label }}
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+
+        <form method="get" class="d-flex flex-wrap align-items-center gap-2">
+            <input type="hidden" name="view" value="{{ view_mode }}">
+            {% if category_filter %}
+                <input type="hidden" name="category" value="{{ category_filter }}">
+            {% endif %}
+            <select name="status" class="form-select form-select-sm" style="width: auto;">
+                <option value="">All statuses</option>
+                {% for val, label in status_choices %}
+                    <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <div class="input-group input-group-sm" style="width: 240px;">
+                <span class="input-group-text bg-white border-end-0 text-muted">
+                    <i class="bi bi-search"></i>
+                </span>
+                <input
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    class="form-control border-start-0"
+                    placeholder="Search projects..."
+                >
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+            {% if category_filter or status_filter or search_query %}
+                <a href="{% url 'project_list' %}?view={{ view_mode }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+{% if projects %}
+    {% if view_mode == "grid" %}
+        <div class="row g-4">
+            {% for project in projects %}
+                <div class="col-md-6 col-xl-4">
+                    <div class="wl-project-card h-100 d-flex flex-column">
+                        <div class="wl-project-accent wl-project-accent--{{ project.status|lower }}"></div>
+                        <div class="p-4 d-flex flex-column flex-grow-1">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                                <div class="d-flex flex-wrap align-items-center gap-1">
+                                    <span class="badge bg-light text-dark border small fw-medium">
+                                        {{ project.get_category_display }}
+                                    </span>
+                                    {% if project.status == "ACTIVE" %}
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle small">Active</span>
+                                    {% elif project.status == "COMPLETED" %}
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle small">Completed</span>
+                                    {% elif project.status == "ON_HOLD" %}
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle small">On Hold</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle small">Planning</span>
+                                    {% endif %}
+                                    {% if project.priority == "HIGH" %}
+                                        <span class="small text-danger ms-1" title="High priority">
+                                            <span class="wl-priority-dot bg-danger"></span> High
+                                        </span>
+                                    {% endif %}
+                                </div>
+
+                                {% if project.user_can_manage %}
+                                    <div class="dropdown">
+                                        <button
+                                            class="btn btn-sm btn-light border-0 text-muted px-2 py-0"
+                                            type="button"
+                                            data-bs-toggle="dropdown"
+                                            aria-expanded="false"
+                                            aria-label="Project actions"
+                                        >
+                                            <i class="bi bi-three-dots-vertical"></i>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+                                            <li>
+                                                <a class="dropdown-item" href="{% url 'project_detail' project.pk %}">
+                                                    <i class="bi bi-eye me-2"></i>Open Project
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a class="dropdown-item" href="{% url 'project_edit' project.pk %}">
+                                                    <i class="bi bi-pencil me-2"></i>Edit Project
+                                                </a>
+                                            </li>
+                                            {% if project.user_can_delete %}
+                                                <li><hr class="dropdown-divider"></li>
+                                                <li>
+                                                    <form
+                                                        method="post"
+                                                        action="{% url 'project_delete' project.pk %}"
+                                                        onsubmit="return confirm('Delete project {{ project.name|escapejs }} and all its phases?');"
+                                                    >
+                                                        {% csrf_token %}
+                                                        <button type="submit" class="dropdown-item text-danger">
+                                                            <i class="bi bi-trash me-2"></i>Delete Project
+                                                        </button>
+                                                    </form>
+                                                </li>
+                                            {% endif %}
+                                        </ul>
+                                    </div>
+                                {% endif %}
+                            </div>
+
+                            <h2 class="h5 fw-bold mb-2">
+                                <a href="{% url 'project_detail' project.pk %}" class="text-dark text-decoration-none">
+                                    {{ project.name }}
+                                </a>
+                            </h2>
+
+                            <p class="wl-project-desc mb-3">
+                                {% if project.description %}
+                                    {{ project.description }}
+                                {% else %}
+                                    <span class="fst-italic opacity-75">No project brief added yet.</span>
+                                {% endif %}
+                            </p>
+
+                            <div class="mb-3 mt-auto">
+                                <div class="d-flex justify-content-between align-items-center small mb-1">
+                                    <span class="text-muted">
+                                        <i class="bi bi-layers me-1"></i>
+                                        {{ project.phase_completed }} / {{ project.phase_total }} phase{{ project.phase_total|pluralize }}
+                                    </span>
+                                    <span class="fw-semibold {% if project.progress_pct == 100 %}text-success{% else %}text-primary{% endif %}">
+                                        {{ project.progress_pct }}%
+                                    </span>
+                                </div>
+                                <div class="progress" style="height: 6px;">
+                                    <div
+                                        class="progress-bar {% if project.progress_pct == 100 %}bg-success{% else %}bg-primary{% endif %}"
+                                        role="progressbar"
+                                        style="width: {{ project.progress_pct }}%;"
+                                        aria-valuenow="{{ project.progress_pct }}"
+                                        aria-valuemin="0"
+                                        aria-valuemax="100"
+                                    ></div>
+                                </div>
+                            </div>
+
+                            <div class="pt-3 border-top d-flex justify-content-between align-items-center">
+                                <div class="small">
+                                    {% if project.target_date %}
+                                        <span class="{% if project.is_overdue %}text-danger fw-semibold{% else %}text-muted{% endif %}">
+                                            <i class="bi bi-calendar3 me-1"></i>{{ project.target_date|date:"M d, Y" }}
+                                        </span>
+                                    {% else %}
+                                        <span class="text-muted">
+                                            <i class="bi bi-calendar3 me-1"></i>No due date
+                                        </span>
+                                    {% endif %}
+                                </div>
+
+                                <div class="wl-avatar-stack">
+                                    {% for person in project.team_preview %}
+                                        <span
+                                            class="wl-avatar {% if project.lead and person.pk == project.lead.pk %}wl-avatar--lead{% endif %}"
+                                            title="{{ person }}{% if project.lead and person.pk == project.lead.pk %} (Lead){% endif %}"
+                                        >
+                                            {{ person.first_name|slice:":1"|default:person.email|slice:":1" }}{{ person.last_name|slice:":1" }}
+                                        </span>
+                                    {% empty %}
+                                        <span class="small text-muted">Unassigned</span>
+                                    {% endfor %}
+                                    {% if project.team_extra %}
+                                        <span class="wl-avatar wl-avatar--extra">+{{ project.team_extra }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="wl-card overflow-hidden">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Project</th>
+                            <th>Category</th>
+                            <th>Status</th>
+                            <th>Team</th>
+                            <th style="min-width: 180px;">Progress</th>
+                            <th>Target Date</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for project in projects %}
+                            <tr>
+                                <td>
+                                    <a href="{% url 'project_detail' project.pk %}" class="fw-semibold text-dark text-decoration-none">
+                                        {{ project.name }}
+                                    </a>
+                                    <div class="small text-muted text-truncate" style="max-width: 320px;">
+                                        {{ project.description|default:"No description" }}
+                                    </div>
+                                </td>
+                                <td class="small">
+                                    <span class="badge bg-light text-dark border">{{ project.get_category_display }}</span>
+                                </td>
+                                <td class="small">
+                                    {% if project.status == "ACTIVE" %}
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Active</span>
+                                    {% elif project.status == "COMPLETED" %}
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle">Completed</span>
+                                    {% elif project.status == "ON_HOLD" %}
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">On Hold</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Planning</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="wl-avatar-stack">
+                                        {% for person in project.team_preview %}
+                                            <span
+                                                class="wl-avatar {% if project.lead and person.pk == project.lead.pk %}wl-avatar--lead{% endif %}"
+                                                title="{{ person }}"
+                                            >
+                                                {{ person.first_name|slice:":1"|default:person.email|slice:":1" }}{{ person.last_name|slice:":1" }}
+                                            </span>
+                                        {% empty %}
+                                            <span class="small text-muted">—</span>
+                                        {% endfor %}
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="progress flex-grow-1" style="height: 6px;">
+                                            <div
+                                                class="progress-bar {% if project.progress_pct == 100 %}bg-success{% else %}bg-primary{% endif %}"
+                                                style="width: {{ project.progress_pct }}%;"
+                                            ></div>
+                                        </div>
+                                        <span class="small fw-semibold text-nowrap">
+                                            {{ project.phase_completed }}/{{ project.phase_total }} ({{ project.progress_pct }}%)
+                                        </span>
+                                    </div>
+                                </td>
+                                <td class="small text-nowrap {% if project.is_overdue %}text-danger fw-semibold{% else %}text-muted{% endif %}">
+                                    {{ project.target_date|date:"M d, Y"|default:"—" }}
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <a href="{% url 'project_detail' project.pk %}" class="btn btn-sm btn-outline-primary">Open</a>
+                                    {% if project.user_can_manage %}
+                                        <a href="{% url 'project_edit' project.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+{% else %}
+    <div class="wl-card p-5 text-center">
+        <div class="fs-1 text-muted mb-2"><i class="bi bi-kanban"></i></div>
+        <h2 class="h5 fw-bold mb-1">No projects yet</h2>
+        <p class="text-muted small mb-3">
+            Create your first project to organize delivery phases, assign leads, and track progress.
+        </p>
+        <a href="{% url 'project_create' %}" class="btn btn-primary btn-sm px-3">
+            <i class="bi bi-plus-lg me-1"></i>New Project
+        </a>
+    </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}To-Do List{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h3 fw-bold mb-1">To-Do List</h1>
+        <p class="text-muted small mb-0">
+            {% if request.user.is_admin_role %}
+                Click any project tile to manage its phases, tasks, and subtasks, or track your daily checklist below.
+            {% else %}
+                Click an assigned project tile to work through phases, tasks, and subtasks, or manage your daily checklist below.
+            {% endif %}
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% if not request.user.is_admin_role %}
+            <a href="{% url 'log_create' %}?date={{ selected_date|date:'Y-m-d' }}" class="btn btn-sm btn-success">
+                <i class="bi bi-journal-plus me-1"></i>Log Day's Work
+            </a>
+        {% endif %}
+        {% if request.user.is_admin_role or request.user.is_regular_employee %}
+            <a href="{% url 'team_todo_summary' %}" class="btn btn-sm btn-primary">
+                <i class="bi bi-people me-1"></i>Team To-Do Summary
+            </a>
+        {% endif %}
+        <a href="{% url 'project_list' %}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-kanban me-1"></i>All Projects
+        </a>
+    </div>
+</div>
+
+<!-- Assigned Projects (Tiles View) -->
+<div class="mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 text-uppercase text-muted fw-bold mb-0">
+            <i class="bi bi-grid-fill me-1 text-primary"></i>
+            {% if request.user.is_admin_role %}
+                Assigned &amp; Active Projects
+            {% else %}
+                Assigned Projects
+            {% endif %}
+            <span class="badge bg-light text-dark border ms-1">{{ assigned_projects|length }}</span>
+        </h2>
+    </div>
+
+    {% if assigned_projects %}
+        <div class="row g-3">
+            {% for project in assigned_projects %}
+                <div class="col-md-6 col-xl-4">
+                    <a
+                        href="{% url 'todo_project_board' project.pk %}"
+                        class="text-decoration-none text-reset d-block h-100"
+                    >
+                        <div class="wl-project-card wl-todo-tile h-100 d-flex flex-column">
+                            <div class="wl-project-accent wl-project-accent--{{ project.status|lower }}"></div>
+                            <div class="p-4 d-flex flex-column flex-grow-1">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                                    <div class="d-flex flex-wrap align-items-center gap-1">
+                                        <span class="badge bg-light text-dark border small fw-medium">
+                                            {{ project.get_category_display }}
+                                        </span>
+                                        {% if project.status == "ACTIVE" %}
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle small">Active</span>
+                                        {% elif project.status == "COMPLETED" %}
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle small">Completed</span>
+                                        {% elif project.status == "ON_HOLD" %}
+                                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle small">On Hold</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle small">Planning</span>
+                                        {% endif %}
+                                    </div>
+                                    <span class="small text-muted">
+                                        {{ project.phase_total }} phase{{ project.phase_total|pluralize }}
+                                    </span>
+                                </div>
+
+                                <h3 class="h5 fw-bold text-dark mb-2">{{ project.name }}</h3>
+                                {% if project.description %}
+                                    <p class="text-muted small mb-3 flex-grow-1">
+                                        {{ project.description|truncatechars:100 }}
+                                    </p>
+                                {% else %}
+                                    <p class="text-muted small fst-italic mb-3 flex-grow-1">
+                                        Open to view phases and manage tasks.
+                                    </p>
+                                {% endif %}
+
+                                <div class="d-flex flex-wrap gap-2 small mb-3">
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                        <i class="bi bi-check-circle me-1"></i>{{ project.phase_completed }} Completed
+                                    </span>
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                        <i class="bi bi-arrow-repeat me-1"></i>{{ project.phase_in_progress }} In Progress
+                                    </span>
+                                    <span class="badge bg-light text-secondary border">
+                                        {{ project.phase_not_started }} Not Started
+                                    </span>
+                                </div>
+
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between small mb-1">
+                                        <span class="text-muted">Phase Progress</span>
+                                        <span class="fw-semibold text-dark">{{ project.progress_pct }}%</span>
+                                    </div>
+                                    <div class="progress" style="height: 6px;">
+                                        <div
+                                            class="progress-bar {% if project.progress_pct == 100 %}bg-success{% else %}bg-primary{% endif %}"
+                                            role="progressbar"
+                                            style="width: {{ project.progress_pct }}%;"
+                                            aria-valuenow="{{ project.progress_pct }}"
+                                            aria-valuemin="0"
+                                            aria-valuemax="100"
+                                        ></div>
+                                    </div>
+                                </div>
+
+                                <div class="d-flex justify-content-between align-items-center pt-2 border-top small">
+                                    <span class="text-muted">
+                                        {% if project.lead %}
+                                            Lead: {{ project.lead.display_name }}
+                                        {% else %}
+                                            Unassigned lead
+                                        {% endif %}
+                                    </span>
+                                    <span class="text-primary fw-semibold">
+                                        Open board <i class="bi bi-arrow-right ms-1"></i>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="wl-card p-4 text-center text-muted">
+            <i class="bi bi-kanban fs-3 d-block mb-2"></i>
+            <div class="fw-semibold text-dark mb-1">No assigned projects yet</div>
+            <p class="small mb-2">
+                Once you are assigned to a project (or create one), it will appear here as a clickable tile.
+            </p>
+            <a href="{% url 'project_create' %}" class="btn btn-sm btn-primary">
+                <i class="bi bi-plus-lg me-1"></i>New Project
+            </a>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Daily Personal To-Do List -->
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h2 class="h5 fw-bold mb-1">Daily Checklist</h2>
+                <p class="text-muted small mb-0">
+                    {{ selected_date|date:"l, F j, Y" }} ·
+                    <strong>{{ completed_count }} / {{ total_count }}</strong> completed
+                </p>
+            </div>
+            <form method="get" class="d-flex align-items-center gap-2">
+                <input
+                    type="date"
+                    name="date"
+                    value="{{ selected_date|date:'Y-m-d' }}"
+                    class="form-control form-control-sm"
+                >
+                <button type="submit" class="btn btn-sm btn-outline-primary">Go</button>
+            </form>
+        </div>
+
+        <div class="wl-card p-3 mb-3">
+            <div class="d-flex justify-content-between small mb-1">
+                <span class="fw-semibold">Completion Progress</span>
+                <span class="text-success fw-semibold">{{ completed_count }} / {{ total_count }} ({{ progress_pct }}%)</span>
+            </div>
+            <div class="progress" style="height: 8px;">
+                <div
+                    class="progress-bar bg-success"
+                    role="progressbar"
+                    style="width: {{ progress_pct }}%;"
+                    aria-valuenow="{{ progress_pct }}"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                ></div>
+            </div>
+        </div>
+
+        <div class="wl-card p-3 mb-3">
+            <form method="post" class="d-flex gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="work_date" value="{{ selected_date|date:'Y-m-d' }}">
+                <div class="flex-grow-1">
+                    {{ form.title }}
+                </div>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-1"></i>Add Task
+                </button>
+            </form>
+        </div>
+
+        <div class="wl-card overflow-hidden">
+            <ul class="list-group list-group-flush">
+                {% for item in todos %}
+                    <li class="list-group-item d-flex align-items-center justify-content-between gap-2 py-3">
+                        <form method="post" action="{% url 'todo_toggle' item.pk %}" class="d-flex align-items-center gap-3 mb-0 flex-grow-1">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button
+                                type="submit"
+                                class="btn btn-link p-0 text-decoration-none fs-5 lh-1"
+                                title="{% if item.is_completed %}Mark incomplete{% else %}Mark complete{% endif %}"
+                            >
+                                {% if item.is_completed %}
+                                    <i class="bi bi-check-circle-fill text-success"></i>
+                                {% else %}
+                                    <i class="bi bi-circle text-secondary"></i>
+                                {% endif %}
+                            </button>
+                            <span
+                                class="wl-renameable px-1 {% if item.is_completed %}text-decoration-line-through text-muted{% else %}fw-medium{% endif %}"
+                                data-rename-target="rename-todo-{{ item.pk }}"
+                                title="Double-click to rename task"
+                            >{{ item.title }}</span>
+                        </form>
+                        <form
+                            id="rename-todo-{{ item.pk }}"
+                            method="post"
+                            action="{% url 'todo_rename' item.pk %}"
+                            class="d-none flex-grow-1 me-2"
+                        >
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <input
+                                type="text"
+                                name="title"
+                                value="{{ item.title }}"
+                                class="form-control form-control-sm"
+                            >
+                        </form>
+                        <form method="post" action="{% url 'todo_delete' item.pk %}" class="mb-0">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete task">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item text-center text-muted py-4">
+                        No daily tasks for {{ selected_date|date:"M d, Y" }} yet. Add your first task above.
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/inline_rename.js' %}"></script>
+{% endblock %}

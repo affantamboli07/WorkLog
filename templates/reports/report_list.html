@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h4 fw-bold mb-1">Work Log Reports</h1>
+        <p class="text-muted small mb-0">
+            Per-employee totals from {{ date_from|date:"M d, Y" }} to {{ date_to|date:"M d, Y" }}
+        </p>
+    </div>
+    <a
+        href="{% url 'report_export' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}"
+        class="btn btn-success"
+    >
+        <i class="bi bi-file-earmark-spreadsheet me-1"></i>Export CSV
+    </a>
+</div>
+
+<div class="wl-card p-3 mb-4">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-sm-4 col-md-3">
+            <label for="date_from" class="form-label small text-muted mb-1">From Date</label>
+            <input
+                type="date"
+                id="date_from"
+                name="date_from"
+                value="{{ date_from|date:'Y-m-d' }}"
+                class="form-control form-control-sm"
+            >
+        </div>
+        <div class="col-sm-4 col-md-3">
+            <label for="date_to" class="form-label small text-muted mb-1">To Date</label>
+            <input
+                type="date"
+                id="date_to"
+                name="date_to"
+                value="{{ date_to|date:'Y-m-d' }}"
+                class="form-control form-control-sm"
+            >
+        </div>
+        <div class="col-sm-4 col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary">Apply Range</button>
+            <a href="{% url 'reports' %}" class="btn btn-sm btn-outline-secondary">This Month</a>
+        </div>
+    </form>
+</div>
+
+<div class="wl-card overflow-hidden">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Employee</th>
+                    <th>Role</th>
+                    <th>Department</th>
+                    <th class="text-end">Entries</th>
+                    <th class="text-end">Draft</th>
+                    <th class="text-end">Submitted</th>
+                    <th class="text-end">Approved</th>
+                    <th class="text-end">Total Hours</th>
+                    <th class="text-end">Approved Hours</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">{{ row.user }}</div>
+                            <div class="text-muted small">{{ row.user.email }}</div>
+                        </td>
+                        <td class="small">{{ row.user.get_role_display }}</td>
+                        <td class="small">{{ row.user.department|default:"—" }}</td>
+                        <td class="text-end">{{ row.total_entries }}</td>
+                        <td class="text-end text-muted">{{ row.draft_count }}</td>
+                        <td class="text-end text-warning-emphasis">{{ row.submitted_count }}</td>
+                        <td class="text-end text-success">{{ row.approved_count }}</td>
+                        <td class="text-end fw-semibold">{{ row.total_hours|floatformat:1 }} h</td>
+                        <td class="text-end text-success fw-semibold">{{ row.approved_hours|floatformat:1 }} h</td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted py-4">
+                            No employees or interns found.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+            {% if rows %}
+                <tfoot class="table-light fw-bold">
+                    <tr>
+                        <td colspan="3">Totals</td>
+                        <td class="text-end">{{ totals.entries }}</td>
+                        <td class="text-end">{{ totals.draft }}</td>
+                        <td class="text-end">{{ totals.submitted }}</td>
+                        <td class="text-end">{{ totals.approved }}</td>
+                        <td class="text-end">{{ totals.total_hours|floatformat:1 }} h</td>
+                        <td class="text-end text-success">{{ totals.approved_hours|floatformat:1 }} h</td>
+                    </tr>
+                </tfoot>
+            {% endif %}
+        </table>
+    </div>
+</div>
+{% endblock %}

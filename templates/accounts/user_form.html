@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}{% if is_create %}Add User{% else %}Edit User{% endif %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h1 class="h4 fw-bold mb-0">
+                {% if is_create %}Add User{% else %}Edit User — {{ target_user.email }}{% endif %}
+            </h1>
+            <a href="{% url 'user_list' %}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i>Back to Users
+            </a>
+        </div>
+
+        <div class="wl-card p-4">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger py-2 small">
+                        {{ form.non_field_errors|join:", " }}
+                    </div>
+                {% endif %}
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label for="{{ form.email.id_for_label }}" class="form-label">Email</label>
+                        {{ form.email }}
+                        {% if form.email.errors %}
+                            <div class="text-danger small mt-1">{{ form.email.errors|join:", " }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="{{ form.first_name.id_for_label }}" class="form-label">First Name</label>
+                        {{ form.first_name }}
+                        {% if form.first_name.errors %}
+                            <div class="text-danger small mt-1">{{ form.first_name.errors|join:", " }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="{{ form.last_name.id_for_label }}" class="form-label">Last Name</label>
+                        {{ form.last_name }}
+                        {% if form.last_name.errors %}
+                            <div class="text-danger small mt-1">{{ form.last_name.errors|join:", " }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="{{ form.role.id_for_label }}" class="form-label">Role</label>
+                        {{ form.role }}
+                        {% if form.role.errors %}
+                            <div class="text-danger small mt-1">{{ form.role.errors|join:", " }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="{{ form.mentor.id_for_label }}" class="form-label">Mentor (for Interns)</label>
+                        {{ form.mentor }}
+                        <div class="form-text small">Only stored when role is set to Intern.</div>
+                        {% if form.mentor.errors %}
+                            <div class="text-danger small mt-1">{{ form.mentor.errors|join:", " }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="{{ form.department.id_for_label }}" class="form-label">Department</label>
+                        {{ form.department }}
+                        {% if form.department.errors %}
+                            <div class="text-danger small mt-1">{{ form.department.errors|join:", " }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="{{ form.designation.id_for_label }}" class="form-label">Designation</label>
+                        {{ form.designation }}
+                        {% if form.designation.errors %}
+                            <div class="text-danger small mt-1">{{ form.designation.errors|join:", " }}</div>
+                        {% endif %}
+                    </div>
+
+                    {% if is_create %}
+                        <div class="col-md-8">
+                            <label for="{{ form.password.id_for_label }}" class="form-label">{{ form.password.label }}</label>
+                            {{ form.password }}
+                            <div class="form-text small">
+                                Leave blank to auto-generate <code>&lt;user&gt;@1234</code>. User will be prompted to change it on first login.
+                            </div>
+                            {% if form.password.errors %}
+                                <div class="text-danger small mt-1">{{ form.password.errors|join:", " }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end pb-2">
+                            <div class="form-check">
+                                {{ form.is_active }}
+                                <label for="{{ form.is_active.id_for_label }}" class="form-check-label">
+                                    Active account
+                                </label>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="mt-4 d-flex flex-wrap justify-content-end align-items-center gap-2">
+                    <a href="{% url 'user_list' %}" class="btn btn-light">Cancel</a>
+                    {% if not is_create and target_user.pk != user.pk %}
+                        <button
+                            type="submit"
+                            form="delete-user-form"
+                            class="btn btn-outline-danger"
+                            onclick="return confirm('Permanently delete {{ target_user.email }}? This cannot be undone.');"
+                        >
+                            <i class="bi bi-trash me-1"></i>Delete User
+                        </button>
+                    {% endif %}
+                    <button type="submit" class="btn btn-primary">
+                        {% if is_create %}
+                            <i class="bi bi-person-plus me-1"></i>Create User
+                        {% else %}
+                            <i class="bi bi-check2 me-1"></i>Save Changes
+                        {% endif %}
+                    </button>
+                </div>
+            </form>
+
+            {% if not is_create and target_user.pk != user.pk %}
+                <form
+                    id="delete-user-form"
+                    method="post"
+                    action="{% url 'user_delete' target_user.pk %}"
+                    class="d-none"
+                >
+                    {% csrf_token %}
+                </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
