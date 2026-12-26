@@ -76,6 +76,14 @@ class User(AbstractUser):
         default=False,
         help_text="Require the user to change their password on next login.",
     )
+    # Centrally-synced identity fields (managed by Supabase org sync; do not assign directly)
+    person_id = models.UUIDField(unique=True, null=True, blank=True)
+    person_code = models.TextField(null=True, blank=True)  # noqa: DJ001
+    full_name = models.TextField(null=True, blank=True)  # noqa: DJ001
+    firebase_uid = models.TextField(unique=True, null=True, blank=True)
+    phone = models.TextField(null=True, blank=True)  # noqa: DJ001
+    joining_date = models.TextField(null=True, blank=True)  # noqa: DJ001
+    ending_date = models.TextField(null=True, blank=True)  # noqa: DJ001
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
@@ -86,8 +94,8 @@ class User(AbstractUser):
         ordering = ["first_name", "last_name", "email"]
 
     def __str__(self) -> str:
-        full_name = self.get_full_name().strip()
-        return full_name or self.email
+        name = self.get_full_name().strip() or (self.full_name or "").strip()
+        return name or self.email
 
     @property
     def effective_role(self) -> str:

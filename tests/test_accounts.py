@@ -188,3 +188,188 @@ class TestAdminUserManagement:
         assert resp.status_code == 302
         admin_user.refresh_from_db()
         assert admin_user.is_active is True
+
+
+@pytest.mark.django_db
+class TestFirebaseGoogleSignIn:
+    def test_login_page_hides_google_button_when_unconfigured(self, client, settings):
+        settings.FIREBASE_API_KEY = ""
+        settings.FIREBASE_AUTH_DOMAIN = ""
+        settings.FIREBASE_PROJECT_ID = ""
+        settings.FIREBASE_APP_ID = ""
+        resp = client.get(reverse("login"))
+        assert resp.status_code == 200
+        assert b"wl-google-login-btn" not in resp.content
+
+    def test_login_page_shows_google_button_when_configured(self, client, settings):
+        settings.FIREBASE_API_KEY = "test-api-key"
+        settings.FIREBASE_AUTH_DOMAIN = "test.firebaseapp.com"
+        settings.FIREBASE_PROJECT_ID = "test-project"
+        settings.FIREBASE_APP_ID = "1:123:web:abc"
+        resp = client.get(reverse("login"))
+        assert resp.status_code == 200
+        assert b"wl-google-login-btn" in resp.content
+        assert b"Sign in with Google" in resp.content
+
+    def test_google_login_authenticates_synced_active_user_by_firebase_uid(
+        self, client, settings, employee_user, monkeypatch
+    ):
+        import uuid
+
+        settings.FIREBASE_PROJECT_ID = "test-project"
+        employee_user.person_id = uuid.uuid4()
+        employee_user.person_code = "EMP-001"
+        employee_user.firebase_uid = "fb-uid-123"
+        employee_user.must_change_password = True
+        employee_user.save()
+
+        monkeypatch.setattr(
+            "apps.accounts.views._verify_firebase_id_token",
+            lambda token: {
+                "sub": "fb-uid-123",
+                "email": employee_user.email,
+                "email_verified": True,
+            },
+        )
+        resp = client.post(
+            reverse("google_login"),
+            data='{"id_token": "valid-token"}',
+            content_type="application/json",
+        )
+        assert resp.status_code == 200
+        assert resp.json()["ok"] is True
+        assert "_auth_user_id" in client.session
+        employee_user.refresh_from_db()
+        assert employee_user.must_change_password is False
+
+    def test_google_login_blocks_unlinked_user_and_never_auto_creates(
+        self, client, settings, monkeypatch
+    ):
+        settings.FIREBASE_PROJECT_ID = "test-project"
+        initial_count = User.objects.count()
+
+        monkeypatch.setattr(
+            "apps.accounts.views._verify_firebase_id_token",
+            lambda token: {
+                "sub": "fb-uid-unknown",
+                "email": "outsider@gmail.com",
+                "email_verified": True,
+            },
+        )
+        resp = client.post(
+            reverse("google_login"),
+            data='{"id_token": "valid-token"}',
+            content_type="application/json",
+        )
+        assert resp.status_code == 403
+        assert "_auth_user_id" not in client.session
+        assert User.objects.count() == initial_count
+
+    def test_google_login_never_falls_back_to_email_or_assigns_firebase_uid(
+        self, client, settings, employee_user, monkeypatch
+    ):
+        import uuid
+
+        settings.FIREBASE_PROJECT_ID = "test-project"
+        employee_user.person_id = uuid.uuid4()
+        employee_user.firebase_uid = None
+        employee_user.save()
+
+        monkeypatch.setattr(
+            "apps.accounts.views._verify_firebase_id_token",
+            lambda token: {
+                "sub": "fb-uid-should-not-bind",
+                "email": employee_user.email,
+                "email_verified": True,
+            },
+        )
+        resp = client.post(
+            reverse("google_login"),
+            data='{"id_token": "valid-token"}',
+            content_type="application/json",
+        )
+        assert resp.status_code == 403
+        assert "_auth_user_id" not in client.session
+        employee_user.refresh_from_db()
+        assert employee_user.firebase_uid is None
+
+    def test_google_login_blocks_user_without_person_id(
+        self, client, settings, employee_user, monkeypatch
+    ):
+        settings.FIREBASE_PROJECT_ID = "test-project"
+        employee_user.person_id = None
+        employee_user.firebase_uid = "fb-uid-no-person"
+        employee_user.save()
+
+        monkeypatch.setattr(
+            "apps.accounts.views._verify_firebase_id_token",
+            lambda token: {"sub": "fb-uid-no-person"},
+        )
+        resp = client.post(
+            reverse("google_login"),
+            data='{"id_token": "valid-token"}',
+            content_type="application/json",
+        )
+        assert resp.status_code == 403
+        assert "_auth_user_id" not in client.session
+
+    def test_google_login_rejects_invalid_token(self, client, settings, monkeypatch):
+        settings.FIREBASE_PROJECT_ID = "test-project"
+
+        def _fail(_token):
+            raise ValueError("bad token")
+
+        monkeypatch.setattr("apps.accounts.views._verify_firebase_id_token", _fail)
+        resp = client.post(
+            reverse("google_login"),
+            data='{"id_token": "bad-token"}',
+            content_type="application/json",
+        )
+        assert resp.status_code == 401
+
+    def test_google_login_rejects_inactive_synced_user(
+        self, client, settings, employee_user, monkeypatch
+    ):
+        import uuid
+
+        settings.FIREBASE_PROJECT_ID = "test-project"
+        employee_user.person_id = uuid.uuid4()
+        employee_user.firebase_uid = "fb-uid-inactive"
+        employee_user.is_active = False
+        employee_user.save()
+
+        monkeypatch.setattr(
+            "apps.accounts.views._verify_firebase_id_token",
+            lambda token: {"sub": "fb-uid-inactive"},
+        )
+        resp = client.post(
+            reverse("google_login"),
+            data='{"id_token": "valid-token"}',
+            content_type="application/json",
+        )
+        assert resp.status_code == 403
+        assert "_auth_user_id" not in client.session
+
+    def test_get_synced_people_filters_by_person_id_and_orders_by_person_code(
+        self, employee_user, intern_user, admin_user
+    ):
+        import uuid
+
+        from apps.accounts.identity import get_synced_people
+
+        employee_user.person_id = uuid.uuid4()
+        employee_user.person_code = "EMP-002"
+        employee_user.full_name = "Rohan Employee"
+        employee_user.save()
+
+        intern_user.person_id = uuid.uuid4()
+        intern_user.person_code = "EMP-001"
+        intern_user.full_name = "Asha Intern"
+        intern_user.save()
+
+        admin_user.person_id = None
+        admin_user.save()
+
+        people = get_synced_people()
+        assert [p["person_code"] for p in people] == ["EMP-001", "EMP-002"]
+        assert [p["email"] for p in people] == [intern_user.email, employee_user.email]

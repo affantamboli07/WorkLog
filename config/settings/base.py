@@ -77,6 +77,24 @@ DATABASES = {
     )
 }
 
+PGOPTIONS = env("PGOPTIONS", default="").strip()
+if "postgresql" in DATABASES["default"].get("ENGINE", ""):
+    db_options = DATABASES["default"].setdefault("OPTIONS", {})
+    if PGOPTIONS and "options" not in db_options:
+        db_options["options"] = PGOPTIONS
+    if "supabase.com" in DATABASES["default"].get("HOST", "") and "sslmode" not in db_options:
+        db_options["sslmode"] = "require"
+
+# Allow Firebase Google Sign-In popup to communicate back with the login page
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"
+
+# Firebase Authentication (Sign in with Google)
+FIREBASE_API_KEY = env("FIREBASE_API_KEY", default="").strip()
+FIREBASE_AUTH_DOMAIN = env("FIREBASE_AUTH_DOMAIN", default="").strip()
+FIREBASE_PROJECT_ID = env("FIREBASE_PROJECT_ID", default="").strip()
+FIREBASE_APP_ID = env("FIREBASE_APP_ID", default="").strip()
+GOOGLE_ALLOWED_DOMAINS = env.list("GOOGLE_ALLOWED_DOMAINS", default=[])
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},

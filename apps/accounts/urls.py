@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path("login/", views.WorkLogLoginView.as_view(), name="login"),
+    path("google-login/", views.google_login_view, name="google_login"),
     path("logout/", views.WorkLogLogoutView.as_view(), name="logout"),
     path("profile/", views.profile_view, name="profile"),
     path(

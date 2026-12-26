@@ -1,12 +1,20 @@
+import json
+import logging
+
+from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import login
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token as google_id_token
 
 from apps.logs.audit import record_audit
 
@@ -20,13 +28,112 @@ from .forms import (
     WorkLogAuthenticationForm,
     WorkLogPasswordChangeForm,
 )
+from .identity import get_active_account
 from .models import User, generate_temp_password
+
+logger = logging.getLogger(__name__)
+
+
+def _get_firebase_web_config() -> dict[str, str]:
+    return {
+        "apiKey": settings.FIREBASE_API_KEY,
+        "authDomain": settings.FIREBASE_AUTH_DOMAIN,
+        "projectId": settings.FIREBASE_PROJECT_ID,
+        "appId": settings.FIREBASE_APP_ID,
+    }
+
+
+def _verify_firebase_id_token(raw_token: str) -> dict:
+    """Verify a Firebase Auth ID token against Google's public signing keys."""
+    return google_id_token.verify_firebase_token(
+        raw_token,
+        google_requests.Request(),
+        audience=settings.FIREBASE_PROJECT_ID,
+        clock_skew_in_seconds=60,
+    )
 
 
 class WorkLogLoginView(auth_views.LoginView):
     template_name = "accounts/login.html"
     authentication_form = WorkLogAuthenticationForm
     redirect_authenticated_user = True
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        firebase_config = _get_firebase_web_config()
+        context["firebase_config"] = firebase_config
+        context["firebase_enabled"] = all(firebase_config.values())
+        return context
+
+
+@require_POST
+def google_login_view(request: HttpRequest) -> JsonResponse:
+    """Authenticate an active, centrally-synced user strictly by server-verified Firebase UID."""
+    if not settings.FIREBASE_PROJECT_ID:
+        return JsonResponse(
+            {"error": "Google Sign-In is not configured on this server."},
+            status=503,
+        )
+
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"error": "Invalid request payload."}, status=400)
+
+    raw_token = (payload.get("id_token") or "").strip()
+    if not raw_token:
+        return JsonResponse({"error": "Missing Google sign-in token."}, status=400)
+
+    try:
+        claims = _verify_firebase_id_token(raw_token)
+    except Exception as exc:
+        logger.warning("Firebase ID token verification failed: %s", exc)
+        detail = f" ({exc})" if settings.DEBUG else ""
+        return JsonResponse(
+            {"error": f"Invalid or expired Google sign-in token.{detail}"},
+            status=401,
+        )
+
+    # Always read the UID from the server-verified token, never from the browser payload.
+    firebase_uid = (
+        claims.get("uid") or claims.get("user_id") or claims.get("sub") or ""
+    ).strip()
+    if not firebase_uid:
+        return JsonResponse(
+            {"error": "Verified Firebase token did not contain a valid user UID."},
+            status=401,
+        )
+
+    account = get_active_account(firebase_uid)
+    if account is None:
+        return JsonResponse(
+            {
+                "error": (
+                    "Your Google account is not linked to an active company profile. "
+                    "Contact your administrator."
+                )
+            },
+            status=403,
+        )
+
+    user = User.objects.get(pk=account["id"])
+    if user.must_change_password:
+        user.must_change_password = False
+        user.save(update_fields=["must_change_password"])
+
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+
+    next_url = (payload.get("next") or "").strip()
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        redirect_url = next_url
+    else:
+        redirect_url = reverse("home")
+
+    return JsonResponse({"ok": True, "redirect_url": redirect_url})
 
 
 class WorkLogLogoutView(auth_views.LogoutView):
