@@ -116,9 +116,12 @@ class TestEmployeeLogWorkflow:
         assert resp.status_code == 302
         log.refresh_from_db()
         assert log.status == DailyLog.Status.DRAFT
-        assert AuditLog.objects.filter(
-            action="log_updated", entity="DailyLog", entity_id=log.pk
-        ).count() == 2
+        assert (
+            AuditLog.objects.filter(
+                action="log_updated", entity="DailyLog", entity_id=log.pk
+            ).count()
+            == 2
+        )
 
     def test_duplicate_day_rejected_in_form(self, client, employee_user):
         today = timezone.localdate()
@@ -288,53 +291,20 @@ class TestAdminLogReviewAndAudit:
         assert audit.before["status"] == DailyLog.Status.SUBMITTED
         assert audit.after["status"] == DailyLog.Status.APPROVED
 
-    def test_account_actions_write_audit_logs(self, client, admin_user, employee_user):
+    def test_local_account_actions_are_denied_and_preserve_users(
+        self, client, admin_user, employee_user
+    ):
         client.force_login(admin_user)
-
-        # Create user
-        client.post(
-            reverse("user_create"),
-            {
-                "email": "audited@company.com",
-                "first_name": "Audit",
-                "last_name": "Target",
-                "role": User.Role.EMPLOYEE,
-                "department": "Engineering",
-                "designation": "Engineer",
-                "password": "StrongPassword123!",
-                "is_active": "on",
-            },
+        assert (
+            client.post(reverse("user_create"), {"email": "not-created@example.com"}).status_code
+            == 403
         )
-        created = User.objects.get(email="audited@company.com")
-        assert AuditLog.objects.filter(
-            action="user_created", entity="User", entity_id=created.pk
-        ).exists()
-
-        # Deactivate & reactivate
-        client.post(reverse("user_toggle_active", args=[created.pk]))
-        assert AuditLog.objects.filter(
-            action="user_deactivated", entity="User", entity_id=created.pk
-        ).exists()
-
-        client.post(reverse("user_toggle_active", args=[created.pk]))
-        assert AuditLog.objects.filter(
-            action="user_activated", entity="User", entity_id=created.pk
-        ).exists()
-
-        # Profile update
-        client.force_login(employee_user)
-        client.post(
-            reverse("profile"),
-            {
-                "first_name": "Rohan",
-                "last_name": "Updated",
-                "department": "Core",
-                "designation": "Lead",
-            },
+        assert (
+            client.post(reverse("user_toggle_active", args=[employee_user.pk])).status_code == 403
         )
-        assert AuditLog.objects.filter(
-            action="profile_updated", entity="User", entity_id=employee_user.pk
-        ).exists()
+        employee_user.refresh_from_db()
+        assert employee_user.is_active
+        assert not User.objects.filter(email="not-created@example.com").exists()
 
     def test_audit_log_admin_is_read_only(self, superuser, rf):
         req = rf.get("/django-admin/logs/auditlog/")

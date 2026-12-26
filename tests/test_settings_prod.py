@@ -12,6 +12,16 @@ def _reload_prod_settings():
 
 
 class TestProdSettings:
+    def test_production_preserves_postgres_options(self, monkeypatch):
+        monkeypatch.setenv("SECRET_KEY", "s" * 64)
+        monkeypatch.setenv(
+            "DATABASE_URL", "postgresql://test:unused@db.example.invalid:5432/postgres"
+        )
+        monkeypatch.setenv("PGOPTIONS", "-c search_path=ems,pg_catalog")
+        monkeypatch.setenv("ALLOWED_HOSTS", "worklog.example.com")
+        prod = _reload_prod_settings()
+        assert prod.DATABASES["default"]["OPTIONS"]["options"] == "-c search_path=ems,pg_catalog"
+
     def test_missing_secret_key_raises(self, monkeypatch):
         monkeypatch.delenv("SECRET_KEY", raising=False)
         monkeypatch.setenv("DATABASE_URL", "sqlite:///tmp.db")

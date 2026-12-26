@@ -73,14 +73,6 @@
         <a class="wl-nav-link {% if current_url == 'profile' %}active{% endif %}" href="{% url 'profile' %}">
             <i class="bi bi-person"></i><span>Profile</span>
         </a>
-        <a class="wl-nav-link {% if current_url == 'password_change' %}active{% endif %}" href="{% url 'password_change' %}">
-            <i class="bi bi-key"></i><span>Change Password</span>
-        </a>
-        {% if user.is_superuser %}
-            <a class="wl-nav-link" href="/django-admin/">
-                <i class="bi bi-shield-lock"></i><span>Django Admin</span>
-            </a>
-        {% endif %}
     </div>
 </aside>
 

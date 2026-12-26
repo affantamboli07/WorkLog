@@ -1,19 +1,12 @@
-databases:
-  - name: worklog-db
-    plan: free
-    databaseName: worklog
-    user: worklog
-
 services:
   - type: web
     name: worklog
     runtime: python
     plan: free
     buildCommand: |
-      pip install "django==5.2.*" "django-environ==0.14.*" "gunicorn==23.*" "psycopg[binary]==3.3.*" "whitenoise==6.9.*"
+      pip install "django==5.2.*" "django-environ==0.14.*" "firebase-admin>=6.5,<8" "gunicorn==23.*" "psycopg[binary]==3.3.*" "whitenoise==6.9.*"
       DJANGO_SETTINGS_MODULE=config.settings.base python manage.py collectstatic --noinput
     startCommand: |
-      python manage.py migrate --noinput
       gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --access-logfile - --error-logfile -
     envVars:
       - key: DJANGO_SETTINGS_MODULE
@@ -21,9 +14,23 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
-        fromDatabase:
-          name: worklog-db
-          property: connectionString
+        sync: false
+      - key: PGOPTIONS
+        value: "-c search_path=ems,pg_catalog"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: FIREBASE_API_KEY
+        sync: false
+      - key: FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_APP_ID
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
       - key: ALLOWED_HOSTS
         sync: false
       - key: TIME_ZONE

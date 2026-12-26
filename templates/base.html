@@ -100,19 +100,6 @@
                                         <i class="bi bi-person me-2"></i>Profile
                                     </a>
                                 </li>
-                                <li>
-                                    <a class="dropdown-item" href="{% url 'password_change' %}">
-                                        <i class="bi bi-key me-2"></i>Change Password
-                                    </a>
-                                </li>
-                                {% if user.is_superuser %}
-                                    <li><hr class="dropdown-divider"></li>
-                                    <li>
-                                        <a class="dropdown-item" href="/django-admin/">
-                                            <i class="bi bi-shield-lock me-2"></i>Django Admin
-                                        </a>
-                                    </li>
-                                {% endif %}
                                 <li><hr class="dropdown-divider"></li>
                                 <li>
                                     <form method="post" action="{% url 'logout' %}" class="px-3 py-1">
