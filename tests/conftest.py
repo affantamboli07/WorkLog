@@ -1,7 +1,33 @@
+import uuid
+
 import pytest
 from django.contrib.auth import get_user_model
+from django.test import Client
 
 User = get_user_model()
+
+
+@pytest.fixture(autouse=True)
+def verified_test_sessions(monkeypatch):
+    """force_login simulates an already verified session in unrelated view tests."""
+    original = Client.force_login
+
+    def force_login(client, user, backend=None):
+        if user.person_id is None:
+            user.person_id = uuid.uuid4()
+        if not user.firebase_uid:
+            user.firebase_uid = f"test-uid-{user.pk}"
+        user.save(update_fields=["person_id", "firebase_uid"])
+        original(client, user, backend=backend)
+        session = client.session
+        session["firebase_uid"] = user.firebase_uid
+        session["person_id"] = str(user.person_id)
+        session["firebase_email"] = user.email.lower()
+        session["firebase_auth_time"] = 1700000000
+        session.save()
+
+    monkeypatch.setattr(Client, "force_login", force_login)
+    monkeypatch.setattr("apps.accounts.middleware.firebase_session_valid", lambda *args: True)
 
 
 @pytest.fixture

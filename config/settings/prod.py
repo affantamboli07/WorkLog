@@ -3,7 +3,7 @@
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F403
-from .base import env
+from .base import DATABASES, env
 
 DEBUG = False
 
@@ -17,9 +17,7 @@ if not SECRET_KEY or len(SECRET_KEY) < 50 or SECRET_KEY.startswith("django-insec
 if not env.str("DATABASE_URL", default=""):
     raise ImproperlyConfigured("DATABASE_URL must be set in production.")
 
-DATABASES = {
-    "default": env.db("DATABASE_URL"),
-}
+# Preserve base.py's SSL and search-path OPTIONS.
 DATABASES["default"]["CONN_MAX_AGE"] = 60
 
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
