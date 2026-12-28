@@ -1,4 +1,5 @@
 import json
+import time
 from uuid import UUID
 
 from django.conf import settings
@@ -102,6 +103,7 @@ def google_login_view(request):
     request.session["person_id"] = str(user.person_id)
     request.session["firebase_email"] = claims["email"].lower()
     request.session["firebase_auth_time"] = claims["auth_time"]
+    request.session["firebase_last_checked"] = int(time.time())
     next_url = payload.get("next", "")
     if not isinstance(next_url, str) or not url_has_allowed_host_and_scheme(
         next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()

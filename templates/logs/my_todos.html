@@ -156,7 +156,7 @@
                 <h2 class="h5 fw-bold mb-1">Daily Checklist</h2>
                 <p class="text-muted small mb-0">
                     {{ selected_date|date:"l, F j, Y" }} ·
-                    <strong>{{ completed_count }} / {{ total_count }}</strong> completed
+                    <strong id="wl-daily-todo-subcounter">{{ completed_count }} / {{ total_count }}</strong> completed
                 </p>
             </div>
             <form method="get" class="d-flex align-items-center gap-2">
@@ -173,10 +173,11 @@
         <div class="wl-card p-3 mb-3">
             <div class="d-flex justify-content-between small mb-1">
                 <span class="fw-semibold">Completion Progress</span>
-                <span class="text-success fw-semibold">{{ completed_count }} / {{ total_count }} ({{ progress_pct }}%)</span>
+                <span id="wl-daily-todo-counter" class="text-success fw-semibold">{{ completed_count }} / {{ total_count }} ({{ progress_pct }}%)</span>
             </div>
             <div class="progress" style="height: 8px;">
                 <div
+                    id="wl-daily-todo-bar"
                     class="progress-bar bg-success"
                     role="progressbar"
                     style="width: {{ progress_pct }}%;"
@@ -203,8 +204,8 @@
         <div class="wl-card overflow-hidden">
             <ul class="list-group list-group-flush">
                 {% for item in todos %}
-                    <li class="list-group-item d-flex align-items-center justify-content-between gap-2 py-3">
-                        <form method="post" action="{% url 'todo_toggle' item.pk %}" class="d-flex align-items-center gap-3 mb-0 flex-grow-1">
+                    <li class="list-group-item d-flex align-items-center justify-content-between gap-2 py-3" data-todo-row="{{ item.pk }}" data-completed="{% if item.is_completed %}true{% else %}false{% endif %}">
+                        <form method="post" action="{% url 'todo_toggle' item.pk %}" class="d-flex align-items-center gap-3 mb-0 flex-grow-1" data-ajax-toggle="todo">
                             {% csrf_token %}
                             <input type="hidden" name="next" value="{{ request.get_full_path }}">
                             <button
@@ -221,6 +222,7 @@
                             <span
                                 class="wl-renameable px-1 {% if item.is_completed %}text-decoration-line-through text-muted{% else %}fw-medium{% endif %}"
                                 data-rename-target="rename-todo-{{ item.pk }}"
+                                data-item-title
                                 title="Double-click to rename task"
                             >{{ item.title }}</span>
                         </form>
@@ -239,7 +241,7 @@
                                 class="form-control form-control-sm"
                             >
                         </form>
-                        <form method="post" action="{% url 'todo_delete' item.pk %}" class="mb-0">
+                        <form method="post" action="{% url 'todo_delete' item.pk %}" class="mb-0" data-ajax-delete="todo">
                             {% csrf_token %}
                             <input type="hidden" name="next" value="{{ request.get_full_path }}">
                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete task">
@@ -260,4 +262,5 @@
 
 {% block extra_js %}
 <script src="{% static 'js/inline_rename.js' %}"></script>
+<script src="{% static 'js/todo_ajax.js' %}"></script>
 {% endblock %}

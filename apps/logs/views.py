@@ -7,7 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Count, Q
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -408,12 +408,22 @@ def my_todos_view(request: HttpRequest) -> HttpResponse:
     )
 
 
+def _wants_json(request: HttpRequest) -> bool:
+    return (
+        request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or "application/json" in request.headers.get("Accept", "")
+    )
+
+
 @login_required
 @require_POST
 def todo_toggle_view(request: HttpRequest, pk: int) -> HttpResponse:
     todo = get_object_or_404(TodoItem, pk=pk, employee=request.user)
     todo.is_completed = not todo.is_completed
     todo.save(update_fields=["is_completed", "updated_at"])
+
+    if _wants_json(request):
+        return JsonResponse({"ok": True, "todo_id": todo.pk, "is_completed": todo.is_completed})
 
     next_url = request.POST.get("next", "")
     if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
@@ -427,6 +437,9 @@ def todo_delete_view(request: HttpRequest, pk: int) -> HttpResponse:
     todo = get_object_or_404(TodoItem, pk=pk, employee=request.user)
     work_date = todo.work_date
     todo.delete()
+
+    if _wants_json(request):
+        return JsonResponse({"ok": True, "deleted": True, "todo_id": pk})
 
     next_url = request.POST.get("next", "")
     if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):

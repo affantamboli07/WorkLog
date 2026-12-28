@@ -57,20 +57,29 @@ def home_view(request: HttpRequest) -> HttpResponse:
     )
     today_log = user_logs.filter(work_date=today).first()
 
-    month_logs = user_logs.filter(work_date__gte=month_start, work_date__lte=today)
-    month_hours = month_logs.aggregate(total=Sum("hours_spent"))["total"] or Decimal("0.0")
-    month_entries = month_logs.count()
-    month_approved = month_logs.filter(status=DailyLog.Status.APPROVED).count()
-    month_submitted = month_logs.filter(status=DailyLog.Status.SUBMITTED).count()
+    month_stats = user_logs.filter(
+        work_date__gte=month_start, work_date__lte=today
+    ).aggregate(
+        total_hours=Sum("hours_spent"),
+        total_entries=Count("id"),
+        approved_entries=Count("id", filter=Q(status=DailyLog.Status.APPROVED)),
+        submitted_entries=Count("id", filter=Q(status=DailyLog.Status.SUBMITTED)),
+    )
+    month_hours = month_stats["total_hours"] or Decimal("0.0")
+    month_entries = month_stats["total_entries"] or 0
+    month_approved = month_stats["approved_entries"] or 0
+    month_submitted = month_stats["submitted_entries"] or 0
 
     recent_logs = list(user_logs[:5])
     attach_todos_to_logs(recent_logs)
 
-    today_todos = TodoItem.objects.filter(employee=request.user, work_date=today).order_by(
-        "is_completed", "created_at"
+    today_todos = list(
+        TodoItem.objects.filter(employee=request.user, work_date=today).order_by(
+            "is_completed", "created_at"
+        )
     )
-    today_todos_total = today_todos.count()
-    today_todos_completed = today_todos.filter(is_completed=True).count()
+    today_todos_total = len(today_todos)
+    today_todos_completed = sum(1 for item in today_todos if item.is_completed)
 
     assigned_interns_count = User.objects.filter(
         mentor=request.user,
@@ -105,14 +114,16 @@ def admin_home_view(request: HttpRequest) -> HttpResponse:
 
     active_users_qs = User.objects.filter(is_active=True)
     active_users_count = active_users_qs.count()
-    active_workers_qs = active_users_qs.filter(
-        role__in=[User.Role.EMPLOYEE, User.Role.INTERN]
-    ).order_by("first_name", "last_name", "email")
+    active_workers = list(
+        active_users_qs.filter(role__in=[User.Role.EMPLOYEE, User.Role.INTERN]).order_by(
+            "first_name", "last_name", "email"
+        )
+    )
 
     logged_today_ids = set(
         DailyLog.objects.filter(work_date=today).values_list("employee_id", flat=True)
     )
-    missing_today = [u for u in active_workers_qs if u.pk not in logged_today_ids]
+    missing_today = [u for u in active_workers if u.pk not in logged_today_ids]
 
     pending_qs = DailyLog.objects.select_related("employee", "approved_by").filter(
         status=DailyLog.Status.SUBMITTED
@@ -121,11 +132,11 @@ def admin_home_view(request: HttpRequest) -> HttpResponse:
     pending_logs = list(pending_qs[:10])
     attach_todos_to_logs(pending_logs)
 
-    today_logs_count = DailyLog.objects.filter(work_date=today).count()
+    today_logs_count = len(logged_today_ids)
     month_hours_total = DailyLog.objects.filter(
         work_date__gte=month_start, work_date__lte=today
     ).aggregate(total=Sum("hours_spent"))["total"] or Decimal("0.0")
-    recent_activity = AuditLog.objects.select_related("actor")[:10]
+    recent_activity = list(AuditLog.objects.select_related("actor")[:10])
     assigned_interns_count = User.objects.filter(
         mentor=request.user,
         role=User.Role.INTERN,

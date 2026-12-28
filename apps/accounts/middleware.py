@@ -1,3 +1,6 @@
+import time
+
+from django.conf import settings
 from django.contrib.auth import logout
 from django.http import HttpResponse
 from django.shortcuts import redirect
@@ -27,12 +30,23 @@ class FirebaseSessionMiddleware:
                 and isinstance(auth_time, int)
             )
             if valid:
-                try:
-                    valid = firebase_session_valid(uid, email, auth_time)
-                except IdentityUnavailable:
-                    return HttpResponse(
-                        "Sign-in verification is temporarily unavailable.", status=503
-                    )
+                recheck_seconds = getattr(settings, "FIREBASE_SESSION_RECHECK_SECONDS", 0)
+                now = int(time.time())
+                last_checked = request.session.get("firebase_last_checked")
+                needs_remote_check = (
+                    recheck_seconds <= 0
+                    or not isinstance(last_checked, int)
+                    or (now - last_checked) >= recheck_seconds
+                )
+                if needs_remote_check:
+                    try:
+                        valid = firebase_session_valid(uid, email, auth_time)
+                    except IdentityUnavailable:
+                        return HttpResponse(
+                            "Sign-in verification is temporarily unavailable.", status=503
+                        )
+                    if valid:
+                        request.session["firebase_last_checked"] = now
             if not valid:
                 logout(request)
                 return redirect("login")

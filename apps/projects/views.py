@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Max, Q
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -58,29 +58,36 @@ def _compute_progress(project: Project) -> int:
     return int((completed / total) * 100)
 
 
+def _wants_json(request: HttpRequest) -> bool:
+    return (
+        request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or "application/json" in request.headers.get("Accept", "")
+    )
+
+
 def _normalize_orders(items) -> None:
-    """Assign sequential 1..N order values to a list of ordered model instances."""
+    """Assign sequential 1..N order values in a single bulk UPDATE."""
+    changed = []
     for idx, item in enumerate(items, start=1):
         if item.order != idx:
             item.order = idx
-            item.save(update_fields=["order"])
+            changed.append(item)
+    if changed:
+        changed[0].__class__.objects.bulk_update(changed, ["order"])
 
 
 @login_required
 def project_list_view(request: HttpRequest) -> HttpResponse:
-    all_projects = Project.objects.all()
     today = timezone.localdate()
-
-    kpi = {
-        "total": all_projects.count(),
-        "active": all_projects.filter(status=Project.Status.ACTIVE).count(),
-        "completed": all_projects.filter(status=Project.Status.COMPLETED).count(),
-        "overdue": all_projects.filter(
-            target_date__lt=today,
-        )
-        .exclude(status=Project.Status.COMPLETED)
-        .count(),
-    }
+    kpi = Project.objects.aggregate(
+        total=Count("id"),
+        active=Count("id", filter=Q(status=Project.Status.ACTIVE)),
+        completed=Count("id", filter=Q(status=Project.Status.COMPLETED)),
+        overdue=Count(
+            "id",
+            filter=Q(target_date__lt=today) & ~Q(status=Project.Status.COMPLETED),
+        ),
+    )
 
     qs = _annotate_project_metrics(Project.objects.all())
 
@@ -456,6 +463,15 @@ def phase_task_toggle_view(request: HttpRequest, pk: int, task_pk: int) -> HttpR
         task.completed_at = None
         task.completed_by = None
     task.save(update_fields=["is_completed", "completed_at", "completed_by"])
+    if _wants_json(request):
+        return JsonResponse(
+            {
+                "ok": True,
+                "task_id": task.pk,
+                "phase_id": task.phase_id,
+                "is_completed": task.is_completed,
+            }
+        )
     return redirect("todo_project_board", pk=project.pk)
 
 
@@ -465,7 +481,10 @@ def phase_task_delete_view(request: HttpRequest, pk: int, task_pk: int) -> HttpR
     project = get_object_or_404(Project, pk=pk)
     _require_project_manager(project, request.user)
     task = get_object_or_404(PhaseTask, pk=task_pk, phase__project=project)
+    phase_id = task.phase_id
     task.delete()
+    if _wants_json(request):
+        return JsonResponse({"ok": True, "deleted": True, "task_id": task_pk, "phase_id": phase_id})
     messages.success(request, "Task removed.")
     return redirect("todo_project_board", pk=project.pk)
 
@@ -549,6 +568,15 @@ def phase_subtask_toggle_view(
         subtask.completed_at = None
         subtask.completed_by = None
     subtask.save(update_fields=["is_completed", "completed_at", "completed_by"])
+    if _wants_json(request):
+        return JsonResponse(
+            {
+                "ok": True,
+                "subtask_id": subtask.pk,
+                "task_id": subtask.task_id,
+                "is_completed": subtask.is_completed,
+            }
+        )
     return redirect("todo_project_board", pk=project.pk)
 
 
@@ -562,7 +590,12 @@ def phase_subtask_delete_view(
     subtask = get_object_or_404(
         PhaseSubTask, pk=subtask_pk, task__phase__project=project
     )
+    task_id = subtask.task_id
     subtask.delete()
+    if _wants_json(request):
+        return JsonResponse(
+            {"ok": True, "deleted": True, "subtask_id": subtask_pk, "task_id": task_id}
+        )
     messages.success(request, "Subtask removed.")
     return redirect("todo_project_board", pk=project.pk)
 

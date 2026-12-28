@@ -99,6 +99,8 @@ SUPABASE_URL = env("SUPABASE_URL", default="").strip()
 SUPABASE_PUBLISHABLE_KEY = env("SUPABASE_PUBLISHABLE_KEY", default="").strip()
 FIREBASE_SERVICE_ACCOUNT_JSON = env("FIREBASE_SERVICE_ACCOUNT_JSON", default="").strip()
 FIREBASE_AUTH_EMULATOR_HOST = env("FIREBASE_AUTH_EMULATOR_HOST", default="").strip()
+# Recheck Firebase revocation status every N seconds (0 = check on every request).
+FIREBASE_SESSION_RECHECK_SECONDS = env.int("FIREBASE_SESSION_RECHECK_SECONDS", default=60)
 SESSION_COOKIE_AGE = 3600
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 

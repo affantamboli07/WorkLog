@@ -234,3 +234,40 @@ def test_malformed_login_payload(client, payload):
         client.post("/google-login/", data=payload, content_type="application/json").status_code
         == 400
     )
+
+
+@pytest.mark.django_db
+def test_firebase_recheck_throttled_within_window_and_rechecked_after_expiry(
+    client, settings, employee_user, central_login, monkeypatch
+):
+    settings.FIREBASE_SESSION_RECHECK_SECONDS = 60
+    calls = []
+    now = [1000]
+
+    def fake_valid(*args):
+        calls.append(args)
+        return True
+
+    monkeypatch.setattr("apps.accounts.middleware.firebase_session_valid", fake_valid)
+    monkeypatch.setattr("time.time", lambda: now[0])
+
+    assert post_login(client).status_code == 200
+    # Within 60s window -> skips redundant Firebase API call
+    now[0] = 1010
+    assert client.get("/profile/").status_code == 200
+    assert len(calls) == 0
+
+    # DB-side deactivation is STILL enforced immediately even within the 60s window
+    employee_user.is_active = False
+    employee_user.save(update_fields=["is_active"])
+    assert client.get("/profile/").status_code == 302
+    assert len(calls) == 0
+
+    # Re-activate and log in again, then advance time past the 60s window
+    employee_user.is_active = True
+    employee_user.save(update_fields=["is_active"])
+    now[0] = 1020
+    assert post_login(client).status_code == 200
+    now[0] = 1085
+    assert client.get("/profile/").status_code == 200
+    assert len(calls) == 1

@@ -8,3 +8,6 @@ DATABASES = {
         "NAME": ":memory:",
     }
 }
+
+# Verify Firebase session state on every request during tests unless overridden.
+FIREBASE_SESSION_RECHECK_SECONDS = 0
